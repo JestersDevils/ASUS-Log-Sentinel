@@ -30,7 +30,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
@@ -38,6 +38,8 @@ cfg = Config()
 db = DB(DATA_DIR / "sentinel.db")
 state = {"last_pull": None, "last_pull_ok": None, "last_pull_error": None, "last_pull_added": 0,
          "receiver": None, "pull_running": False,
+         "pull_started": float("-inf"),   # monotonic; shared by the background loop and /api/refresh
+         "last_refresh": None,
          "email_last_sent": None, "email_last_error": None, "email_last_kind": None,
          "email_last_try": float("-inf")}  # monotonic clock starts at boot: don't hold back the first alert
 
@@ -63,6 +65,7 @@ async def do_pull() -> dict:
     if state["pull_running"]:
         raise HTTPException(409, "A pull is already running.")
     state["pull_running"] = True
+    state["pull_started"] = time.monotonic()
     state["last_pull"] = datetime.now().isoformat(timespec="seconds")
     try:
         if method == "ssh":
@@ -170,14 +173,20 @@ async def start_receiver():
         state["receiver"] = r
 
 
+def pull_interval() -> int:
+    return max(30, int(cfg["poll_interval"]))
+
+
+def pull_configured() -> bool:
+    return cfg["pull_method"] in ("ssh", "http")
+
+
 async def background_loop():
-    last_pull = float("-inf")  # pull right away on start-up
     last_housekeeping = float("-inf")
     while True:
         try:
             now = time.monotonic()
-            if cfg["pull_method"] in ("ssh", "http") and now - last_pull >= max(30, int(cfg["poll_interval"])):
-                last_pull = now
+            if pull_configured() and not state["pull_running"] and now - state["pull_started"] >= pull_interval():
                 try:
                     await do_pull()
                 except HTTPException:
@@ -293,11 +302,38 @@ def summary(hours: int = 168):
             "syslog_enabled": cfg["syslog_enabled"], "syslog_port": cfg["syslog_port"],
             "syslog_received": r.received if r else 0, "syslog_last_from": r.last_from if r else None,
             "syslog_last_at": r.last_at if r else None, "poll_interval": cfg["poll_interval"],
+            "next_pull_in": (max(0, round(pull_interval() - (time.monotonic() - state["pull_started"])))
+                             if pull_configured() else None),
+            "last_refresh": state["last_refresh"],
             "email_enabled": cfg["email_enabled"], "email_last_sent": state["email_last_sent"],
             "email_last_error": state["email_last_error"], "email_last_kind": state["email_last_kind"],
             "syslog_error": r.error if r else None,
         },
     }
+
+
+@app.post("/api/refresh")
+async def refresh(force: bool = False):
+    """Fetch fresh router logs, then the page reloads everything.
+    The 5-minute auto refresh shares the pull timer with the background loop (at most one pull a minute),
+    so several open browsers don't hammer the router. force=true (the Refresh button) always pulls now;
+    if a pull is already running it waits for that one instead of starting another."""
+    pulled = None
+    if force and state["pull_running"]:
+        for _ in range(60):
+            await asyncio.sleep(0.5)
+            if not state["pull_running"]:
+                break
+        if pull_configured():
+            pulled = {"ok": state["last_pull_error"] is None, "added": state["last_pull_added"],
+                      "error": state["last_pull_error"]}
+    elif pull_configured() and not state["pull_running"] and (force or time.monotonic() - state["pull_started"] >= 60):
+        try:
+            pulled = await do_pull()
+        except HTTPException as e:
+            pulled = {"ok": False, "error": e.detail}
+    state["last_refresh"] = datetime.now().isoformat(timespec="seconds")
+    return {"ok": True, "pulled": pulled, "last_refresh": state["last_refresh"]}
 
 
 @app.get("/api/logs")

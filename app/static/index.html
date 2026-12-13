@@ -97,7 +97,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
     <option value="720">Last 30 days</option>
     <option value="8760">Everything</option>
   </select>
-  <button class="btn" id="pullBtn" title="Fetch logs from the router now">Pull now</button>
+  <button class="btn" id="refreshBtn" title="Fetch the latest logs from the router and update everything on the page">↻ Refresh</button>
   <button class="btn" id="uploadBtn" title="Upload a saved syslog.txt">Upload log</button>
   <input type="file" id="file" accept=".txt,.log,text/plain" hidden multiple>
 </header>
@@ -250,7 +250,11 @@ function renderStatus(){
     : `<span>Last ${c.pull_method.toUpperCase()} pull from ${esc(c.router_host)}: <b>${ago(c.last_pull_ok)}</b> (every ${clock(c.poll_interval)})</span>`);
   if(c.email_enabled) parts.push(c.email_last_error ? `<span class="err">Email failed: ${esc(c.email_last_error)}</span>`
     : `<span>Last email: <b>${c.email_last_sent ? ago(c.email_last_sent) : "none yet"}</b></span>`);
-  parts.push(`<span>Page refresh in <b id="refreshIn"></b></span>`);
+  parts.push(`<span>Updated <b>${ago(c.last_refresh || data.server_time)}</b> · next update in <b id="refreshIn">${clock(Math.max(0,(nextRefresh-Date.now())/1000))}</b></span>`);
+  // Warn when no new router logs have arrived for a long time (the router may not be sending any).
+  const quietSec = elapsed(s.last_ingest);
+  if(s.lines && quietSec != null && quietSec > 3600)
+    parts.push(`<span class="err">⚠ No new router logs for ${clock(quietSec)}. ${c.pull_method!=="none" ? "Check the pull error above." : c.syslog_enabled ? `Check the router's Remote Log Server points at this ${data.edition==="docker"?"NAS":"computer"} (Settings → Network access), or set up an SSH/web pull.` : "Turn on the syslog receiver or a pull in Settings."}</span>`);
   $("#status").innerHTML = parts.join("");
 }
 
@@ -366,9 +370,9 @@ $("#tiles").onclick = e => { const t=e.target.closest(".tile"); if(!t) return; s
 $("#findings").onclick = e => { const c=e.target.closest(".finding"); if(!c) return; c.classList.toggle("open");
   c.classList.contains("open") ? openIds.add(c.dataset.id) : openIds.delete(c.dataset.id); };
 $("#fq").oninput = renderFindings; $("#cat").onchange = renderFindings;
-$("#hours").onchange = () => { load(); if(!$("#tab-logs").hidden) loadLogs(); };
+$("#hours").onchange = () => { load(); loadLogs(); };
 $("#lgo").onclick = loadLogs; $("#lq").onkeydown = e => { if(e.key==="Enter") loadLogs(); };
-$("#pullBtn").onclick = async () => { try { const r = await api("/api/pull",{method:"POST"}); toast(`Pulled ${r.lines} lines, ${r.added} new`); load(); } catch(e){ toast(e.message); } };
+$("#refreshBtn").onclick = () => refreshAll(true);
 $("#uploadBtn").onclick = () => $("#file").click();
 $("#file").onchange = async e => { let added=0, lines=0;
   for(const file of e.target.files){ const r = await api("/api/ingest",{method:"POST",headers:{"Content-Type":"text/plain"},body:await file.text()}); added+=r.added; lines+=r.lines; }
@@ -380,11 +384,22 @@ $("#emailTestBtn").onclick = async () => { const b=$("#emailTestBtn"); b.disable
   try{ await saveCfg(); const r = await api("/api/email/test",{method:"POST"}); toast(`Test email sent to ${r.to.join(", ")} (${r.issues} issues)`); load(); }
   catch(err){ toast(err.message); } finally{ b.disabled=false; b.innerHTML="Save &amp; send test email"; } };
 $("#clearBtn").onclick = async () => { if(!confirm("Delete all stored log lines and devices?")) return; await api("/api/clear",{method:"POST"}); toast("Cleared"); load(); };
-async function refreshAll(){
+// Update everything to the current time: fetch fresh router logs (if SSH/web pull is set up), then reload
+// the issues, status, logs, devices and network details. manual = the Refresh button: always pulls now
+// and says what happened; the 5-minute auto refresh is quiet unless the pull fails.
+async function refreshAll(manual=false){
   nextRefresh = Date.now() + REFRESH_MS;
-  await load();
-  if(!$("#tab-logs").hidden) loadLogs();
-  if(!$("#tab-devices").hidden) loadDevices();   // Settings is left alone so unsaved edits aren't lost
+  const btn = $("#refreshBtn"); if(manual){ btn.disabled = true; btn.textContent = "Refreshing…"; }
+  let r = null;
+  try { r = await api(`/api/refresh${manual ? "?force=true" : ""}`, {method:"POST"}); } catch(e){ if(manual) toast(e.message); }
+  await Promise.allSettled([load(), loadLogs(), loadDevices(), loadNet()]);   // the settings form is left alone so unsaved edits aren't lost
+  if(manual){
+    btn.disabled = false; btn.textContent = "↻ Refresh";
+    const p = r && r.pulled;
+    toast(!p ? (data && data.collector.syslog_enabled ? "Up to date. Router logs arrive live by syslog." : "Up to date.")
+      : p.ok ? `Up to date. Fetched from the router: ${p.added} new line${p.added===1?"":"s"}.`
+      : `Updated, but the router pull failed: ${p.error}`);
+  } else if(r && r.pulled && !r.pulled.ok) toast("Router pull failed: " + r.pulled.error);
 }
 function tick(){
   document.querySelectorAll(".clock").forEach(el => { const e = elapsed(el.dataset.t); if(e!=null) el.textContent = clock(e); });
@@ -393,7 +408,7 @@ function tick(){
 }
 // Catch up straight away when the tab comes back from the background (timers are throttled there).
 document.addEventListener("visibilitychange", () => { if(!document.hidden && Date.now() >= nextRefresh) refreshAll(); });
-load(); setInterval(tick, 1000);
+refreshAll(); setInterval(tick, 1000);
 </script>
 </body>
 </html>

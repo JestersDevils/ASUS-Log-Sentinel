@@ -18,10 +18,10 @@ All the app's Python libraries are bundled in the package. On a minimal Debian i
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.2.1_amd64.deb` to the computer. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.3.0_amd64.deb` to the computer. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.2.1_amd64.deb you@debian-pc:~
+   scp .\asus-log-sentinel_1.3.0_amd64.deb you@debian-pc:~
    ```
 
    Or use a USB stick, or download it on the machine itself.
@@ -29,7 +29,7 @@ All the app's Python libraries are bundled in the package. On a minimal Debian i
 2. On the Debian machine, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.2.1_amd64.deb
+   sudo apt install ./asus-log-sentinel_1.3.0_amd64.deb
    ```
 
    If `sudo` isn't set up (common on a fresh Debian), run `su -` first and drop `sudo`. The installer:
