@@ -2,7 +2,8 @@
 defaults and page wording for each way it is packaged:
 
   docker – Docker image (UGREEN UGOS Pro, Synology, Unraid, any Docker host)
-  pi     – native Debian package for Raspberry Pi OS (systemd service)
+  pi     – native Debian package for Raspberry Pi OS (systemd service, arm64)
+  debian – native Debian package for 64-bit Intel/AMD PCs (systemd service, amd64)
 """
 from __future__ import annotations
 
@@ -22,6 +23,14 @@ PROFILES: dict[str, dict] = {
         "data_dir": "/var/lib/asus-log-sentinel",
         "syslog_port": 514,
         "syslog_hint": "this Raspberry Pi's IP, port <code>514</code> "
+                       "(the standard syslog port, used when your firmware has no port field)",
+        "syslog_port_label": "Listen port",
+    },
+    "debian": {
+        "label": "Debian",
+        "data_dir": "/var/lib/asus-log-sentinel",
+        "syslog_port": 514,
+        "syslog_hint": "this computer's IP, port <code>514</code> "
                        "(the standard syslog port, used when your firmware has no port field)",
         "syslog_port_label": "Listen port",
     },

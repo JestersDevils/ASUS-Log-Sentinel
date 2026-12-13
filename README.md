@@ -17,14 +17,15 @@ It gets the logs by **syslog** (the router pushes them in real time), an **SSH p
 |---|---|---|---|
 | **Docker / UGREEN NAS** | UGREEN UGOS Pro (DXP models), any Docker host | Import the image in UGOS Docker, or `docker compose up -d` | [`docker/`](docker/) |
 | **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.2.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
+| **Debian PC (Intel/AMD 64-bit)** | Debian 12/13 or Ubuntu 24.04 on any x86-64 CPU (Haswell and newer, older too) | `sudo apt install ./asus-log-sentinel_1.2.0_amd64.deb` | [`debian-x86/`](debian-x86/) |
 
-The ready-made Raspberry Pi package is in [`downloads/`](downloads/). The UGOS image `.tar` (56 MB) is built with `docker/scripts/build-image-tar.sh`.
+The ready-made Raspberry Pi and Debian PC packages are in [`downloads/`](downloads/). The UGOS image `.tar` (56 MB) is built with `docker/scripts/build-image-tar.sh`.
 
-The web dashboard is on port **8765** in the UGREEN and Pi installs.
+The web dashboard is on port **8765** in the UGREEN, Pi and Debian PC installs.
 
 ## Repository layout
 
-Both editions run the **same application code**. Only the packaging differs.
+All three editions run the **same application code**. Only the packaging differs.
 
 ```
 app/              shared application: log parser, rule engine, collectors, web UI, API
@@ -32,15 +33,17 @@ app/              shared application: log parser, rule engine, collectors, web U
 tests/            unit tests for the shared code
 samples/          synthetic router log that triggers most rules
 docker/           Docker / UGREEN packaging: Dockerfile, compose files, UGOS project files
-raspberry-pi/     Raspberry Pi packaging: systemd service, Debian package scripts
+packaging/deb/    shared Debian package: systemd service, maintainer scripts, build-deb.sh
+raspberry-pi/     Raspberry Pi edition: docs, arm64 build wrapper
+debian-x86/       Debian PC edition: docs, amd64 build wrapper
 ```
 
-| | Docker / UGREEN | Raspberry Pi |
-|---|---|---|
-| `ASL_EDITION` | `docker` (set in the Dockerfile) | `pi` (set in the systemd unit) |
-| Data folder | `/data` (volume) | `/var/lib/asus-log-sentinel` |
-| Syslog port | 5514 in the container (mapped by Docker) | 514 directly |
-| Build | `docker/scripts/build-image-tar.sh` | `raspberry-pi/scripts/build-deb.sh` |
+| | Docker / UGREEN | Raspberry Pi | Debian PC |
+|---|---|---|---|
+| `ASL_EDITION` | `docker` (set in the Dockerfile) | `pi` (set in the systemd unit) | `debian` (set in the systemd unit) |
+| Data folder | `/data` (volume) | `/var/lib/asus-log-sentinel` | `/var/lib/asus-log-sentinel` |
+| Syslog port | 5514 in the container (mapped by Docker) | 514 directly | 514 directly |
+| Build | `docker/scripts/build-image-tar.sh` | `raspberry-pi/scripts/build-deb.sh` → arm64 `.deb` | `debian-x86/scripts/build-deb.sh` → amd64 `.deb` |
 
 Development, from the repository root:
 

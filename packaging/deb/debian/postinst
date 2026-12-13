@@ -38,8 +38,8 @@ if [ "$1" = "configure" ]; then
         echo "  ASUS Log Sentinel is installed. Start it with: sudo systemctl start asus-log-sentinel"
         echo "  (check: systemctl status asus-log-sentinel  /  journalctl -u asus-log-sentinel)"
     fi
-    echo "  Open  http://${IP:-<pi-address>}:${PORT}   or   http://$(hostname).local:${PORT}"
-    echo "  Router: Administration -> System -> Remote Log Server = ${IP:-<pi-address>} (port 514)"
+    echo "  Open  http://${IP:-<this-computer>}:${PORT}   or   http://$(hostname).local:${PORT}"
+    echo "  Router: Administration -> System -> Remote Log Server = ${IP:-<this-computer>} (port 514)"
     echo ""
 fi
 exit 0

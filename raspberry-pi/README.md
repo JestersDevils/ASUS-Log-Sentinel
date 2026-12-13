@@ -132,7 +132,7 @@ Files:
 raspberry-pi/scripts/build-deb.sh      # run from the repository root → dist/asus-log-sentinel_<version>_arm64.deb
 ```
 
-The script runs on any Linux machine with `pip` and `dpkg-deb`. It downloads arm64 wheels for Python 3.11 and 3.13.
+The script runs on any Linux machine with `pip` and `dpkg-deb`. It uses the packaging shared with the Debian x86-64 edition in `packaging/deb/`, and bundles arm64 wheels for Python 3.11, 3.12 and 3.13.
 
 Run the tests on a PC:
 

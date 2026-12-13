@@ -30,6 +30,14 @@ def test_pi_edition(monkeypatch):
     assert "{{" not in html and "Raspberry Pi" in html and "/var/lib/asus-log-sentinel/id_ed25519" in html
 
 
+def test_debian_edition(monkeypatch):
+    e, c = load("debian", monkeypatch)
+    assert str(c.DATA_DIR) == "/var/lib/asus-log-sentinel" and c.DEFAULTS["syslog_port"] == 514
+    html = e.render_index(INDEX)
+    assert "{{" not in html and "<title>ASUS Log Sentinel · Debian</title>" in html
+    assert "this computer's IP" in html and "Raspberry Pi" not in html
+
+
 def test_unknown_edition_falls_back(monkeypatch):
     e, _ = load("toaster", monkeypatch)
     assert e.EDITION == "docker"

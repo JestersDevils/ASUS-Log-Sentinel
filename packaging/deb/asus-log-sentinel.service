@@ -9,7 +9,7 @@ Type=simple
 User=asls
 Group=asls
 EnvironmentFile=/etc/asus-log-sentinel/asus-log-sentinel.env
-Environment=ASL_EDITION=pi DATA_DIR=/var/lib/asus-log-sentinel PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+Environment=ASL_EDITION=@EDITION@ DATA_DIR=/var/lib/asus-log-sentinel PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WorkingDirectory=/opt/asus-log-sentinel
 ExecStart=/opt/asus-log-sentinel/venv/bin/uvicorn app.main:app --host ${ASL_WEB_HOST} --port ${ASL_WEB_PORT} --no-access-log
 Restart=on-failure
