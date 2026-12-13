@@ -7,7 +7,7 @@ A self-hosted monitor for **ASUS router logs** (stock ASUSWRT and Asuswrt-Merlin
 - **Network / Wi-Fi:** connection-table exhaustion, DHCP pool exhaustion, link flapping, clients that keep disconnecting
 - **Stability:** reboots, out-of-memory, crashes, watchdog restarts, overheating, USB/JFFS errors
 
-It gets the logs by **syslog** (the router pushes them in real time), an **SSH pull**, a **web-login pull** (works the way the ASUS Router app does), or a **file upload**. **Email alerts** go out through Gmail (App Password) or Proton Mail (SMTP token or Bridge) whenever new issues reach the alert level you pick, with an optional daily summary. Webhook alerts to ntfy, Discord or Slack are also available.
+It gets the logs by **syslog** (the router pushes them in real time), an **SSH pull**, a **web-login pull** (works the way the ASUS Router app does), or a **file upload**. **Email alerts** go out through Gmail (App Password) or Proton Mail (SMTP token or Bridge) whenever new issues reach the alert level you pick, with an optional daily summary. The subject carries your router's name and the alert level, and each issue is explained in detail.
 
 ![Dashboard](docs/issues-dark.png)
 
@@ -16,9 +16,9 @@ It gets the logs by **syslog** (the router pushes them in real time), an **SSH p
 | Edition | Runs on | Install | Folder |
 |---|---|---|---|
 | **Docker / UGREEN NAS** | UGREEN UGOS Pro (DXP models), any Docker host | Import the image in UGOS Docker, or `docker compose up -d` | [`docker/`](docker/) |
-| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.1.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
+| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.2.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
 
-Ready-made downloads (the UGOS image `.tar` and the Pi `.deb`) are attached to the [latest release](../../releases/latest).
+The ready-made Raspberry Pi package is in [`downloads/`](downloads/). The UGOS image `.tar` (56 MB) is built with `docker/scripts/build-image-tar.sh`.
 
 The web dashboard is on port **8765** in the UGREEN and Pi installs.
 

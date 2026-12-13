@@ -16,10 +16,10 @@ No internet connection is needed during install, because all Python dependencies
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.1.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.2.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.1.0_arm64.deb pi@raspberrypi.local:~
+   scp .\asus-log-sentinel_1.2.0_arm64.deb pi@raspberrypi.local:~
    ```
 
    Or use a USB stick, or download it on the Pi itself.
@@ -27,7 +27,7 @@ No internet connection is needed during install, because all Python dependencies
 2. On the Pi, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.1.0_arm64.deb
+   sudo apt install ./asus-log-sentinel_1.2.0_arm64.deb
    ```
 
    You can also double-click the file in the desktop file manager. The installer:
@@ -57,6 +57,14 @@ Give the Pi a fixed IP address, through a DHCP reservation in the router under *
 ## Email alerts
 
 On the **Settings → Email alerts** card, pick a provider, enter the recipient address(es) and pick an **alert level**, for example *High and above*. Then click **Save & send test email**. The test email shows the current issues at that level.
+
+Set a **Router name** on the Router card, for example *Home RT-AX88U*. Subjects then read like `[Home RT-AX88U] CRITICAL alert: Failed SSH logins — from the internet (+2 more)`. Each issue in the email explains:
+- what happened, including the addresses, ports, usernames and your device names involved,
+- what it means,
+- why it matters,
+- why it got its rating,
+- step-by-step what to do,
+- the matching router log lines.
 
 - **Gmail:** turn on 2-Step Verification. Create an App Password at https://myaccount.google.com/apppasswords and paste it in the *App password* field. Your normal password won't work.
 - **Proton Mail:** Proton has no public sending API, so it uses SMTP. Generate a token under *Settings → IMAP/SMTP → SMTP tokens* (paid plans), or use Proton Mail Bridge.

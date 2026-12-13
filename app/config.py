@@ -31,9 +31,8 @@ DEFAULTS: dict = {
     "http_verify_tls": False,
     "retention_days": 30,
     "learning_hours": 24,
-    "webhook_url": "",
-    "webhook_min_severity": "high",
     # Email alerts (SMTP: Gmail app password, Proton SMTP token / Bridge, or any server)
+    "router_name": "",                  # shown in email subjects, e.g. "Home RT-AX88U"; blank = router address
     "email_enabled": False,
     "email_provider": "gmail",          # gmail | proton | proton_bridge | custom
     "smtp_host": "",                    # blank = provider default

@@ -40,7 +40,7 @@ UGOS Pro installs third-party apps through its **Docker** app as a *Project* (a 
 
 ### Option A: import the ready-made image (no command line)
 
-1. **Docker → Image → Add → Import from local**, then choose `asus-log-sentinel-1.1.0-amd64.tar` (the `.tar.gz` works too if your UGOS version accepts it).
+1. **Docker → Image → Add → Import from local**, then choose `asus-log-sentinel-1.2.0-amd64.tar` (the `.tar.gz` works too if your UGOS version accepts it).
 2. **Docker → Project → Create**: name it `asus-log-sentinel`, paste [`ugos/docker-compose.yml`](ugos/docker-compose.yml) and edit `TZ` and `ASL_ROUTER_HOST`. Then **Deploy**.
 3. Open `http://<NAS-IP>:8765` (http, not https).
 
@@ -79,7 +79,7 @@ Everything can be set in the web UI (**Settings**). It is saved to `/data/config
 | Variable | Purpose |
 |---|---|
 | `ASL_APP_PASSWORD` | Puts HTTP basic auth on the web UI. Any username works. |
-| `ASL_WEBHOOK_URL` | Alerts for new issues: ntfy topic URL, Discord or Slack webhook… |
+| `ASL_ROUTER_NAME` | Name shown in email subjects, e.g. `Home RT-AX88U` |
 | `ASL_RETENTION_DAYS` | How long log lines are kept (default 30) |
 | `ASL_LEARNING_HOURS` | Devices seen in the first N hours count as known (default 24) |
 

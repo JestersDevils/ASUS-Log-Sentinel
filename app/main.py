@@ -11,7 +11,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -28,7 +27,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
@@ -36,7 +35,8 @@ cfg = Config()
 db = DB(DATA_DIR / "sentinel.db")
 state = {"last_pull": None, "last_pull_ok": None, "last_pull_error": None, "last_pull_added": 0,
          "receiver": None, "pull_running": False,
-         "email_last_sent": None, "email_last_error": None, "email_last_kind": None, "email_last_try": 0.0}
+         "email_last_sent": None, "email_last_error": None, "email_last_kind": None,
+         "email_last_try": float("-inf")}  # monotonic clock starts at boot: don't hold back the first alert
 
 
 # ------------------------------------------------------------------ ingest
@@ -101,27 +101,6 @@ def compute_findings(hours: int) -> list[dict]:
     return findings
 
 
-async def notify_new_findings():
-    url = cfg["webhook_url"]
-    if not url:
-        return
-    min_rank = SEVERITIES.index(cfg["webhook_min_severity"]) if cfg["webhook_min_severity"] in SEVERITIES else 1
-    for f in compute_findings(24):
-        if SEVERITIES.index(f["severity"]) > min_rank or not db.should_notify(f["id"], f["severity"]):
-            continue
-        text = f"[{f['severity'].upper()}] ASUS router: {f['title']} ({f['key']}, {f['count']}x)\n{f['description']}"
-        try:
-            async with httpx.AsyncClient(timeout=10) as c:
-                if "ntfy" in url:
-                    await c.post(url, content=text.encode(), headers={"Title": f["title"], "Priority": "high"})
-                else:  # Discord uses "content", Slack/Teams/Mattermost/Gotify-proxies "text"
-                    await c.post(url, json={"text": text, "content": text, "finding": f})
-            db.mark_notified(f["id"], f["severity"])
-        except httpx.HTTPError as e:
-            log.warning("Webhook failed: %s", e)
-            return
-
-
 # ------------------------------------------------------------------ email
 def _email_due(f: dict) -> bool:
     """New finding, a severity change, or fresh activity more than a day after the last email."""
@@ -138,8 +117,9 @@ def _email_due(f: dict) -> bool:
 async def send_findings_email(kind: str, findings: list[dict], hours: int = 24):
     to = notify.recipients(cfg["email_to"])
     msg = notify.build_email(findings, kind=kind, min_severity=cfg["email_min_severity"],
-                             sender=cfg["email_from"] or cfg["smtp_user"], to=to, router=cfg["router_host"],
-                             dashboard_url=cfg["dashboard_url"], hours=hours)
+                             sender=cfg["email_from"] or cfg["smtp_user"], to=to,
+                             router_name=cfg["router_name"], router=cfg["router_host"],
+                             dashboard_url=cfg["dashboard_url"], hours=hours, devices=db.devices())
     try:
         await asyncio.to_thread(notify.send_email, cfg, msg)
     except notify.EmailError as e:
@@ -201,7 +181,6 @@ async def background_loop():
                     pass
             if now - last_housekeeping >= 60:
                 last_housekeeping = now
-                await notify_new_findings()
                 await email_tick()
                 db.prune(int(cfg["retention_days"]))
         except Exception:  # never let the loop die

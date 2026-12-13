@@ -29,18 +29,34 @@ def test_recipients():
 
 def test_build_email_escapes_and_summarises():
     msg = notify.build_email(F, kind="alert", min_severity="medium", sender="me@gmail.com",
-                             to=["you@proton.me"], router="192.168.50.1", dashboard_url="http://pi:8765")
-    assert msg["Subject"] == "[ASUS Log Sentinel] New router issues: 1 critical, 1 medium"
+                             to=["you@proton.me"], router="192.168.50.1", router_name="Home RT-AX88U",
+                             dashboard_url="http://pi:8765")
+    assert msg["Subject"] == "[Home RT-AX88U] CRITICAL alert: Failed SSH logins — from the internet (+1 more)"
+    assert "ASUS Log Sentinel" in msg["From"] and "me@gmail.com" in msg["From"]
     html = msg.get_body(("html",)).get_content()
     text = msg.get_body(("plain",)).get_content()
     assert "<script>" not in html and "&lt;script&gt;" in html
-    assert "Failed SSH logins" in html and "Disable SSH from WAN." in html and "http://pi:8765" in html
-    assert "[CRITICAL] Failed SSH logins" in text
+    assert "Failed SSH logins" in html and "Enable SSH" in html and "http://pi:8765" in html
+    assert "What this means" in html and "Why it matters" in html and "What to do" in html
+    assert "1. [CRITICAL] Failed SSH logins" in text
+    # explanation sections and specifics
+    for part in ("What happened:", "What this means:", "Why it matters:", "What to do:", "From the router log:"):
+        assert part in text, part
+    assert "Source address 45.148.10.77 is on the internet" in text
+    assert "Rated CRITICAL because it came from the internet" not in text  # this fixture has no 'source' detail
+    assert "Happened 14 times over 2 h 39 min" in text
 
 
 def test_empty_test_email_says_all_clear():
-    msg = notify.build_email([], kind="test", min_severity="critical", sender="a@b.c", to=["d@e.f"], router="r")
-    assert "no issues" in msg["Subject"] and "Nothing to report" in msg.get_body(("plain",)).get_content()
+    msg = notify.build_email([], kind="test", min_severity="critical", sender="a@b.c", to=["d@e.f"], router="192.168.1.1")
+    assert msg["Subject"] == "[192.168.1.1] Test email: all clear"
+    assert "Nothing to report" in msg.get_body(("plain",)).get_content()
+
+
+def test_router_name_is_single_line():
+    msg = notify.build_email(F[1:], kind="digest", min_severity="low", sender="a@b.c", to=["d@e.f"],
+                             router="r", router_name="Evil\r\nBcc: x@y.z")
+    assert "\n" not in msg["Subject"] and msg["Subject"].startswith("[Evil Bcc: x@y.z] Daily report – MEDIUM: 1 issue")
 
 
 class FakeSMTP:

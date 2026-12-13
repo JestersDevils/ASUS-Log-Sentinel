@@ -130,7 +130,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
     <form id="cfg" class="settings" autocomplete="off">
       <div class="card">
         <h3>Router</h3>
-        <p class="hint">Your ASUS router's LAN address (often 192.168.50.1 or 192.168.1.1, or router.asus.com).</p>
+        <p class="hint">Your ASUS router's LAN address (often 192.168.50.1 or 192.168.1.1, or router.asus.com). The name is shown in email alert subjects, e.g. <i>[Home Router] CRITICAL alert: …</i></p>
+        <label class="f"><span>Router name</span><input name="router_name" maxlength="60" placeholder="e.g. Home RT-AX88U"></label>
         <label class="f"><span>Router address</span><input name="router_host"></label>
         <label class="f"><span>Pull logs via</span><select name="pull_method">
           <option value="none">Don't pull (syslog / upload only)</option>
@@ -160,13 +161,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
         <label class="f"><span>Username</span><input name="http_user"></label>
         <label class="f"><span>Password</span><input name="http_password" type="password"></label>
         <label class="f"><span>Verify TLS cert</span><input type="checkbox" name="http_verify_tls"></label>
-      </div>
-      <div class="card">
-        <h3>Alerts</h3>
-        <p class="hint">Optional webhook for new issues: ntfy (<code>https://ntfy.sh/your-topic</code>), Discord, Slack, Home Assistant, etc.</p>
-        <label class="f"><span>Webhook URL</span><input name="webhook_url" placeholder="https://…"></label>
-        <label class="f"><span>Minimum severity</span><select name="webhook_min_severity">
-          <option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
       </div>
       <div class="card" id="emailCard">
         <h3>Email alerts</h3>
