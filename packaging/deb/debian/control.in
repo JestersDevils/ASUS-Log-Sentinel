@@ -2,7 +2,7 @@ Package: asus-log-sentinel
 Version: @VERSION@
 Architecture: @ARCH@
 Maintainer: ASUS Log Sentinel <noreply@localhost>
-Depends: python3 (>= 3.11), python3-venv, adduser, systemd
+Depends: python3 (>= 3.11), python3-venv, adduser, util-linux, iproute2
 Section: net
 Priority: optional
 Homepage: https://github.com/JestersDevils/ASUS-Log-Sentinel

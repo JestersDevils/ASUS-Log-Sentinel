@@ -76,6 +76,7 @@ label.f input[type=checkbox]{width:auto;justify-self:start}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
 .toast.show{opacity:1}
 a{color:var(--accent)}
+table.net{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 8px}table.net th{text-align:left;font-weight:600;white-space:nowrap;padding:7px 14px 7px 0;vertical-align:top;width:1%}table.net td{padding:7px 0;line-height:1.6;border-top:none}table.net tr+tr th,table.net tr+tr td{border-top:1px solid var(--ring)}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 @media (max-width:800px){.tiles{grid-template-columns:repeat(3,1fr)}header{flex-wrap:wrap}label.f{grid-template-columns:1fr}}
 </style>
@@ -128,6 +129,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
 
   <section id="tab-settings" hidden>
     <form id="cfg" class="settings" autocomplete="off">
+      <div class="card" id="netCard" style="grid-column:1/-1">
+        <h3>Network access <small style="color:var(--text2);font-weight:400">— how other computers and the router reach this app</small></h3>
+        <div id="netBody"><p class="hint">Checking…</p></div>
+      </div>
       <div class="card">
         <h3>Router</h3>
         <p class="hint">Your ASUS router's LAN address (often 192.168.50.1 or 192.168.1.1, or router.asus.com). The name is shown in email alert subjects, e.g. <i>[Home Router] CRITICAL alert: …</i></p>
@@ -311,7 +316,36 @@ function applyPreset(fill){
   $("#emailHint").innerHTML = p.hint; $("#pwLabel").textContent = p.pw; f.elements.smtp_user.placeholder = p.user;
   if(fill){ $("#smtpHost").value = p.host; $("#smtpPort").value = p.port; $("#smtpSec").value = p.sec; }
 }
+async function loadNet(){
+  let n; try { n = await api("/api/network"); } catch(e){ $("#netBody").innerHTML = `<p class="hint">Couldn't read network details: ${esc(e.message)}</p>`; return; }
+  const ok = t=>`<b style="color:var(--good)">✓</b> ${t}`, warn = t=>`<b style="color:var(--sev-high)">⚠</b> ${t}`;
+  const port = n.web_port, docker = n.edition==="docker";
+  const here = location.hostname, local = ["localhost","127.0.0.1","::1","[::1]"].includes(here);
+  const ips = n.lan_ips.length ? n.lan_ips : (local ? [] : [here]);
+  const urls = ips.map(ip=>`<code>http://${esc(ip)}:${location.port||port}</code>`);
+  if(!docker) urls.push(`<code>http://${esc(n.hostname)}.local:${port}</code>`);
+  const routerIp = docker ? (local ? "<i>your NAS's IP address</i>" : esc(here)) : esc(n.route_ip || ips[0] || "this computer's IP");
+  const rows = [];
+  rows.push(["Web page", n.lan_open
+      ? ok(`Open to your whole network on port <b>${port}</b>${docker?` (container port ${port}; the NAS port is set in compose)`:""}. Open it from another computer at:<br>${urls.join(" &nbsp;or&nbsp; ")||"<i>this computer's IP</i>"}`)
+      : warn(`Only reachable from this computer (listen address <code>${esc(n.web_host)}</code>). Set <code>ASL_WEB_HOST=0.0.0.0</code> in <code>${esc(n.settings_file)}</code> to open it to the LAN.`)]);
+  rows.push(["Syslog receiver", !n.syslog_enabled ? warn("Turned off (see card 1 below).")
+      : n.syslog_listening ? ok(`Listening on UDP + TCP port <b>${n.syslog_port}</b>${docker?" inside the container (mapped by compose)":""}. ${n.syslog_received ? `Received <b>${n.syslog_received}</b> lines, last from ${esc(n.syslog_last_from||"?")}.` : "Nothing received yet."}`)
+      : warn(`Not listening: ${esc(n.syslog_error||"unknown error")}`)]);
+  rows.push(["Router setting", `<b>Administration → System → Remote Log Server</b> = <code>${routerIp}</code>, port <code>${docker?"the NAS port mapped to "+n.syslog_port:n.syslog_port}</code>`]);
+  const fw = docker ? `UGOS: allow TCP <code>${location.port||port}</code> and UDP <code>5514</code> under <b>Control Panel → Security → Firewall</b> if the firewall is on.`
+    : n.firewalls.includes("ufw") ? `ufw is installed. If it's active, allow the ports:<br><code>sudo ufw allow ${port}/tcp</code> &nbsp;<code>sudo ufw allow ${n.syslog_port}/udp</code> &nbsp;<code>sudo ufw allow ${n.syslog_port}/tcp</code>`
+    : n.firewalls.includes("firewall-cmd") ? `firewalld is installed. Allow the ports:<br><code>sudo firewall-cmd --permanent --add-port=${port}/tcp --add-port=${n.syslog_port}/udp --add-port=${n.syslog_port}/tcp && sudo firewall-cmd --reload</code>`
+    : ok("No ufw/firewalld found, so nothing to open on this computer.");
+  rows.push(["Firewall", fw]);
+  rows.push(["Change ports", docker
+      ? `Edit ${esc(n.settings_file)}: <code>"8765:8080"</code> is <i>NAS port : app port</i>.`
+      : `Web: <code>ASL_WEB_PORT</code> / <code>ASL_WEB_HOST</code> in <code>${esc(n.settings_file)}</code>, then <code>sudo systemctl restart asus-log-sentinel</code>. Syslog port: card 1 below. Full check from a terminal: <code>sudo asus-log-sentinel status</code>`]);
+  $("#netBody").innerHTML = `<table class="net">${rows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>
+    <p class="hint">Give this ${docker?"NAS":"computer"} a fixed IP (router: <b>LAN → DHCP Server → Manually assigned IP</b>) so these addresses don't change.</p>`;
+}
 async function loadCfg(){
+  loadNet();
   const c = await api("/api/config"), f = $("#cfg");
   for(const [k,v] of Object.entries(c)){ const el=f.elements[k]; if(!el) continue; if(el.type==="checkbox") el.checked=!!v; else el.value=v; }
   const blank = !c.smtp_host; applyPreset(blank);

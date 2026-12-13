@@ -29,7 +29,7 @@ ROOT="$BUILD/${PKG}_${VERSION}_${ARCH}"
 trap 'rm -rf "$BUILD"' EXIT
 
 mkdir -p "$ROOT/DEBIAN" "$ROOT/opt/$PKG/wheels" "$ROOT/etc/$PKG" \
-         "$ROOT/usr/lib/systemd/system" "$ROOT/usr/share/doc/$PKG"
+         "$ROOT/usr/lib/systemd/system" "$ROOT/usr/share/doc/$PKG" "$ROOT/usr/bin"
 
 for PY in 3.11 3.12 3.13; do
   pip download --quiet --dest "$ROOT/opt/$PKG/wheels" -r requirements.txt \
@@ -42,6 +42,7 @@ find "$ROOT/opt/$PKG/app" -name __pycache__ -prune -exec rm -rf {} +
 sed "s/@EDITION@/$EDITION/" "$HERE/asus-log-sentinel.service" > "$ROOT/usr/lib/systemd/system/asus-log-sentinel.service"
 chmod 644 "$ROOT/usr/lib/systemd/system/asus-log-sentinel.service"
 install -m 640 "$HERE/asus-log-sentinel.env" "$ROOT/etc/$PKG/"
+install -m 755 "$HERE/asus-log-sentinel-cli" "$ROOT/usr/bin/asus-log-sentinel"
 install -m 644 "$README" "$ROOT/usr/share/doc/$PKG/README.md"
 install -m 644 LICENSE "$ROOT/usr/share/doc/$PKG/"
 install -m 755 "$HERE/debian/postinst" "$HERE/debian/prerm" "$HERE/debian/postrm" "$ROOT/DEBIAN/"

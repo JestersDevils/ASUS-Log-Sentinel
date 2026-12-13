@@ -16,10 +16,10 @@ No internet connection is needed during install, because all Python dependencies
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.2.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.2.1_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.2.0_arm64.deb pi@raspberrypi.local:~
+   scp .\asus-log-sentinel_1.2.1_arm64.deb pi@raspberrypi.local:~
    ```
 
    Or use a USB stick, or download it on the Pi itself.
@@ -27,7 +27,7 @@ No internet connection is needed during install, because all Python dependencies
 2. On the Pi, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.2.0_arm64.deb
+   sudo apt install ./asus-log-sentinel_1.2.1_arm64.deb
    ```
 
    You can also double-click the file in the desktop file manager. The installer:
@@ -118,6 +118,8 @@ Files:
 - `/etc/asus-log-sentinel`: start-up settings
 
 ## Troubleshooting
+
+- **Can't open the page?** Run `sudo asus-log-sentinel status`. It checks the service, the ports, the page on `localhost` and on each LAN address, and shows the service log. The dashboard's **Settings → Network access** card lists the address to open from other devices, the ports and the router setting.
 
 - **The page doesn't load from other devices.**
   - Run `systemctl status asus-log-sentinel` on the Pi.

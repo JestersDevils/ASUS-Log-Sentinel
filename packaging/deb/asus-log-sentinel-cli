@@ -1,0 +1,81 @@
+#!/bin/sh
+# asus-log-sentinel: helper for the ASUS Log Sentinel service.
+#   asus-log-sentinel status   check whether it's running and reachable, and show why not
+#   asus-log-sentinel run      run it in this terminal (for systems without systemd, e.g. WSL)
+#   asus-log-sentinel logs     follow the service log
+set -u
+APP=/opt/asus-log-sentinel
+ENVF=/etc/asus-log-sentinel/asus-log-sentinel.env
+UNIT=asus-log-sentinel.service
+
+load_env() {
+    ASL_WEB_HOST=0.0.0.0; ASL_WEB_PORT=8765; ASL_SYSLOG_PORT=514
+    if [ -r "$ENVF" ]; then set -a; . "$ENVF"; set +a
+    elif [ -e "$ENVF" ]; then echo "(run with sudo to read $ENVF; assuming default ports)"; fi
+}
+
+probe() {  # probe <host> <port>: print HTTP result of /healthz
+    "$APP/venv/bin/python" - "$1" "$2" <<'PY' 2>&1
+import sys, urllib.request
+try:
+    r = urllib.request.urlopen(f"http://{sys.argv[1]}:{sys.argv[2]}/healthz", timeout=4)
+    print("OK", r.read().decode()[:120])
+except Exception as e:
+    print("FAILED", e)
+PY
+}
+
+status() {
+    load_env
+    echo "== ASUS Log Sentinel status"
+    . /etc/os-release 2>/dev/null; echo "System:   ${PRETTY_NAME:-?} / $(dpkg --print-architecture 2>/dev/null) / $(python3 -V 2>&1)"
+    virt=$(systemd-detect-virt 2>/dev/null || true)
+    grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && virt="wsl"
+    echo "Runs in:  ${virt:-bare metal / unknown}"
+    [ -x "$APP/venv/bin/uvicorn" ] && echo "App:      installed" || echo "App:      PYTHON ENVIRONMENT MISSING. Reinstall the package with internet access."
+    if [ -d /run/systemd/system ]; then
+        echo "Service:  $(systemctl is-active $UNIT) (enabled: $(systemctl is-enabled $UNIT 2>/dev/null)), restarts: $(systemctl show -p NRestarts --value $UNIT), last exit: $(systemctl show -p ExecMainStatus --value $UNIT)"
+        [ -e /etc/systemd/system/$UNIT.d/50-compat.conf ] && echo "          (container compatibility mode is on)"
+    else
+        echo "Service:  systemd is not running here, so the service can't start on its own."
+        echo "          Start it by hand with:  sudo asus-log-sentinel run"
+        [ "$virt" = wsl ] && echo "          On WSL you can turn systemd on: add '[boot]' and 'systemd=true' to /etc/wsl.conf, then 'wsl --shutdown' in Windows."
+    fi
+    echo "Listening:"
+    ss -lntup 2>/dev/null | awk -v w=":$ASL_WEB_PORT\$" -v s=":$ASL_SYSLOG_PORT\$" '$5 ~ w || $5 ~ s {print "          " $1, $5, $7}'
+    echo "Web page on this computer:  $(probe 127.0.0.1 "$ASL_WEB_PORT")"
+    for ip in $(hostname -I 2>/dev/null); do
+        case "$ip" in *:*) continue;; esac
+        echo "Web page at http://$ip:$ASL_WEB_PORT  $(probe "$ip" "$ASL_WEB_PORT")"
+    done
+    [ "$ASL_WEB_HOST" = 127.0.0.1 ] && echo "NOTE: ASL_WEB_HOST=127.0.0.1 in $ENVF only allows this computer. Use 0.0.0.0 for the LAN."
+    if command -v ufw >/dev/null 2>&1; then echo "Firewall: ufw $(ufw status 2>/dev/null | head -1)"; fi
+    if command -v firewall-cmd >/dev/null 2>&1; then echo "Firewall: firewalld $(firewall-cmd --state 2>/dev/null)"; fi
+    if [ -d /run/systemd/system ]; then
+        echo "Recent service log:"
+        journalctl -u $UNIT -n 15 --no-pager 2>/dev/null | sed 's/^/          /' || echo "          (run with sudo to see the log)"
+    fi
+}
+
+run() {
+    [ "$(id -u)" = 0 ] || { echo "Run as root: sudo asus-log-sentinel run"; exit 1; }
+    if [ -d /run/systemd/system ] && systemctl is-active --quiet $UNIT; then
+        echo "The service is already running (systemctl status asus-log-sentinel)."; exit 1
+    fi
+    load_env
+    export ASL_EDITION="${ASL_EDITION:-debian}" DATA_DIR=/var/lib/asus-log-sentinel PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+    IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    echo "Starting ASUS Log Sentinel on http://${IP:-<this-computer>}:$ASL_WEB_PORT  (Ctrl+C stops it)"
+    cd "$APP" || exit 1
+    # Drop to the unprivileged asls user but keep the right to bind port 514.
+    exec setpriv --reuid=asls --regid=asls --init-groups \
+        --inh-caps=+net_bind_service --ambient-caps=+net_bind_service \
+        "$APP/venv/bin/uvicorn" app.main:app --host "$ASL_WEB_HOST" --port "$ASL_WEB_PORT" --no-access-log
+}
+
+case "${1:-status}" in
+    status) status ;;
+    run) run ;;
+    logs) exec journalctl -u $UNIT -f ;;
+    *) echo "usage: asus-log-sentinel [status|run|logs]"; exit 2 ;;
+esac

@@ -16,8 +16,8 @@ It gets the logs by **syslog** (the router pushes them in real time), an **SSH p
 | Edition | Runs on | Install | Folder |
 |---|---|---|---|
 | **Docker / UGREEN NAS** | UGREEN UGOS Pro (DXP models), any Docker host | Import the image in UGOS Docker, or `docker compose up -d` | [`docker/`](docker/) |
-| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.2.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
-| **Debian PC (Intel/AMD 64-bit)** | Debian 12/13 or Ubuntu 24.04 on any x86-64 CPU (Haswell and newer, older too) | `sudo apt install ./asus-log-sentinel_1.2.0_amd64.deb` | [`debian-x86/`](debian-x86/) |
+| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.2.1_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
+| **Debian PC (Intel/AMD 64-bit)** | Debian 12/13 or Ubuntu 24.04 on any x86-64 CPU (Haswell and newer, older too) | `sudo apt install ./asus-log-sentinel_1.2.1_amd64.deb` | [`debian-x86/`](debian-x86/) |
 
 The ready-made Raspberry Pi and Debian PC packages are in [`downloads/`](downloads/). The UGOS image `.tar` (56 MB) is built with `docker/scripts/build-image-tar.sh`.
 

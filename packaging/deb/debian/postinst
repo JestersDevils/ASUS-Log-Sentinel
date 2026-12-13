@@ -22,24 +22,65 @@ if [ "$1" = "configure" ]; then
         "$APP/venv/bin/pip" install --quiet -r "$APP/requirements.txt"
     fi
 
-    if [ -d /run/systemd/system ]; then
-        systemctl daemon-reload
-        systemctl enable asus-log-sentinel.service >/dev/null 2>&1 || true
-        systemctl restart asus-log-sentinel.service || true
-    fi
-
     PORT=$(sed -n 's/^ASL_WEB_PORT=//p' /etc/asus-log-sentinel/asus-log-sentinel.env | tail -1)
     PORT=${PORT:-8765}
     IP=$(hostname -I 2>/dev/null | awk '{print $1}')
-    echo ""
-    if [ -d /run/systemd/system ] && systemctl is-active --quiet asus-log-sentinel.service; then
-        echo "  ASUS Log Sentinel is running."
-    else
-        echo "  ASUS Log Sentinel is installed. Start it with: sudo systemctl start asus-log-sentinel"
-        echo "  (check: systemctl status asus-log-sentinel  /  journalctl -u asus-log-sentinel)"
+    UNIT=asus-log-sentinel.service
+    COMPAT=/etc/systemd/system/$UNIT.d/50-compat.conf
+
+    # Wait until the web page really answers (the unit can be "active" and then crash).
+    healthy() {
+        i=0
+        while [ $i -lt 20 ]; do
+            "$APP/venv/bin/python" -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/healthz',timeout=2)" 2>/dev/null && return 0
+            i=$((i+1)); sleep 1
+        done
+        return 1
+    }
+
+    OK=no
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable $UNIT >/dev/null 2>&1 || true
+        systemctl reset-failed $UNIT >/dev/null 2>&1 || true
+        systemctl restart $UNIT || true
+        if healthy; then
+            OK=yes
+        else
+            # Exit codes 200+ mean systemd couldn't set up the sandbox, which happens in
+            # unprivileged LXC / Proxmox containers. Retry without the sandbox options.
+            CODE=$(systemctl show -p ExecMainStatus --value $UNIT 2>/dev/null || echo 0)
+            if [ "${CODE:-0}" -ge 200 ] 2>/dev/null && [ ! -e "$COMPAT" ]; then
+                echo "  This system can't apply the service's sandbox settings (status $CODE); switching to compatibility mode..."
+                mkdir -p "$(dirname "$COMPAT")"
+                printf '%s\n' "# Written by the asus-log-sentinel installer: this system (usually a container)" \
+                    "# rejected systemd's sandbox options. Delete this file to try them again." \
+                    "[Service]" "PrivateTmp=no" "PrivateDevices=no" "ProtectSystem=no" "ProtectHome=no" \
+                    "ProtectKernelTunables=no" "ProtectKernelModules=no" "ProtectControlGroups=no" \
+                    "RestrictAddressFamilies=" > "$COMPAT"
+                systemctl daemon-reload
+                systemctl reset-failed $UNIT >/dev/null 2>&1 || true
+                systemctl restart $UNIT || true
+                healthy && OK=yes
+            fi
+        fi
     fi
-    echo "  Open  http://${IP:-<this-computer>}:${PORT}   or   http://$(hostname).local:${PORT}"
-    echo "  Router: Administration -> System -> Remote Log Server = ${IP:-<this-computer>} (port 514)"
+
+    echo ""
+    if [ "$OK" = yes ]; then
+        echo "  ASUS Log Sentinel is running."
+        echo "  Open  http://${IP:-<this-computer>}:${PORT}   or   http://$(hostname).local:${PORT}"
+        echo "  Router: Administration -> System -> Remote Log Server = ${IP:-<this-computer>} (port 514)"
+    elif [ ! -d /run/systemd/system ]; then
+        echo "  ASUS Log Sentinel is installed, but systemd isn't running here (for example WSL or a"
+        echo "  minimal container), so it can't start automatically. Start it by hand with:"
+        echo "      sudo asus-log-sentinel run"
+    else
+        echo "  WARNING: ASUS Log Sentinel is installed but its web page isn't answering."
+        echo "  Last service log lines:"
+        journalctl -u $UNIT -n 12 --no-pager 2>/dev/null | sed 's/^/    /' || true
+        echo "  For a full check run:  sudo asus-log-sentinel status"
+    fi
     echo ""
 fi
 exit 0

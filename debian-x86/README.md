@@ -18,10 +18,10 @@ All the app's Python libraries are bundled in the package. On a minimal Debian i
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.2.0_amd64.deb` to the computer. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.2.1_amd64.deb` to the computer. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.2.0_amd64.deb you@debian-pc:~
+   scp .\asus-log-sentinel_1.2.1_amd64.deb you@debian-pc:~
    ```
 
    Or use a USB stick, or download it on the machine itself.
@@ -29,7 +29,7 @@ All the app's Python libraries are bundled in the package. On a minimal Debian i
 2. On the Debian machine, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.2.0_amd64.deb
+   sudo apt install ./asus-log-sentinel_1.2.1_amd64.deb
    ```
 
    If `sudo` isn't set up (common on a fresh Debian), run `su -` first and drop `sudo`. The installer:
@@ -96,6 +96,7 @@ The service runs as the unprivileged `asls` user with a locked-down systemd sand
 | Task | Command |
 |---|---|
 | Status | `systemctl status asus-log-sentinel` |
+| Full health check | `sudo asus-log-sentinel status` |
 | Live log | `journalctl -u asus-log-sentinel -f` |
 | Restart | `sudo systemctl restart asus-log-sentinel` |
 | Stop / disable at boot | `sudo systemctl disable --now asus-log-sentinel` |
@@ -110,16 +111,41 @@ Files:
 
 ## Check that it's running
 
-```bash
-systemctl status asus-log-sentinel          # Active: active (running)
-```
+One command checks everything and says what's wrong:
 
 ```bash
-sudo ss -lntup | grep -E ':(8765|514) '     # web page on 8765, syslog on 514 (UDP + TCP)
+sudo asus-log-sentinel status
 ```
 
+It shows whether the service is running, which ports it's listening on, whether the web page answers on `localhost` **and** on each LAN address, whether a firewall is installed, and the last lines of the service log.
+
+The installer also checks this itself. It waits until the web page really answers before it prints "ASUS Log Sentinel is running"; if it doesn't, it prints the service log instead.
+
+## Opening it from other computers on your network
+
+The app listens on **all network interfaces** by default, so any computer, phone or tablet on your LAN can open it. The **Settings → Network access** card in the dashboard shows everything you need:
+
+![Network access card](../docs/network-card.png)
+
+| What | Default | Where to change it |
+|---|---|---|
+| Web page port | **8765** (TCP) | `ASL_WEB_PORT` in `/etc/asus-log-sentinel/asus-log-sentinel.env` |
+| Listen address | `0.0.0.0` = whole network | `ASL_WEB_HOST` in the same file (`127.0.0.1` = this computer only) |
+| Syslog port (router → app) | **514** (UDP + TCP) | Settings → Syslog receiver |
+| Router setting | Remote Log Server = this computer's IP | Router: Administration → System |
+
+After editing the env file, run `sudo systemctl restart asus-log-sentinel`.
+
+If another computer can't open the page but `curl http://localhost:8765/healthz` works on this one, a firewall is blocking it. Open the ports:
+
 ```bash
-curl -s http://localhost:8765/healthz       # {"ok":true,"version":"1.2.0","edition":"debian"}
+sudo ufw allow 8765/tcp && sudo ufw allow 514/udp && sudo ufw allow 514/tcp
+```
+
+or, with firewalld:
+
+```bash
+sudo firewall-cmd --permanent --add-port=8765/tcp --add-port=514/udp --add-port=514/tcp && sudo firewall-cmd --reload
 ```
 
 ## Troubleshooting
@@ -132,14 +158,6 @@ curl -s http://localhost:8765/healthz       # {"ok":true,"version":"1.2.0","edit
   ```bash
   sudo timedatectl set-timezone America/New_York
   ```
-- **Running in a Proxmox LXC container.** Use an unprivileged Debian 12/13 container. If binding port 514 fails, set `ASL_SYSLOG_PORT=5514` in the env file.
-
-## Build the package yourself
-
-```bash
-debian-x86/scripts/build-deb.sh      # run from the repository root → dist/asus-log-sentinel_<version>_amd64.deb
-```
-
-The script runs on any Linux machine with `pip` and `dpkg-deb`. It uses the packaging shared with the Raspberry Pi edition in `packaging/deb/`, and bundles x86-64 wheels for Python 3.11, 3.12 and 3.13.
-
-Credits: the router web-login and log-format ideas come from the Apache-2.0 [asusrouter](https://github.com/Vaskivskyi/asusrouter) library.
+- **The page doesn't open, even on this computer.** Run `sudo asus-log-sentinel status` and look at the service line and the log at the bottom.
+- **Proxmox LXC or another container.** Some containers don't allow systemd's sandbox settings, which used to make the service crash on every start. Since 1.2.1 the installer detects this and switches to a compatibility mode (`/etc/systemd/system/asus-log-sentinel.service.d/50-compat.conf`). The service still runs as the unprivileged `asls` user. If binding port 514 fails, set `ASL_SYSLOG_PORT=5514` in the env file.
+- **Debian under WSL on Windows.** WSL usually runs without systemd, so the service can't start by itself. Either start it by hand with `sudo asus-log-sentinel run`, or turn systemd on: put `[boot]` and `systemd=true` in `/etc/wsl.conf`, run `wsl --shutdown` in Windows, reopen Debian, and reinstall the package. To reach it from other computers, WSL also needs *mirrored* networking (`networkingMode=mirrored` under `[wsl2]` in `%UserProfile%\.wslconfig`) and the Windows firewall to allow port 8765. A real Debian install or a Hyper-V/VirtualBox VM with bridged networking is simpler.

@@ -7,6 +7,9 @@ case "$1" in
         ;;
     purge)
         rm -rf /opt/asus-log-sentinel /var/lib/asus-log-sentinel /etc/asus-log-sentinel
+        rm -f /etc/systemd/system/asus-log-sentinel.service.d/50-compat.conf
+        rmdir /etc/systemd/system/asus-log-sentinel.service.d 2>/dev/null || true
+        [ -d /run/systemd/system ] && systemctl daemon-reload || true
         if getent passwd asls >/dev/null; then deluser --system asls >/dev/null 2>&1 || true; fi
         if getent group asls >/dev/null; then delgroup --system asls >/dev/null 2>&1 || true; fi
         ;;

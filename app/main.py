@@ -6,6 +6,9 @@ import base64
 import logging
 import os
 import secrets
+import shutil
+import socket
+import subprocess
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
@@ -27,7 +30,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
@@ -221,6 +224,55 @@ async def basic_auth(request: Request, call_next):
 @app.get("/healthz")
 def healthz():
     return {"ok": True, "version": VERSION, "edition": EDITION}
+
+
+def _local_ipv4() -> tuple[str | None, list[str]]:
+    """(address this machine uses to reach the router, all LAN IPv4 addresses)."""
+    route_ip = None
+    for target in (cfg["router_host"], "192.168.0.1"):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((target, 514))          # UDP connect sends nothing; it only picks a route
+                route_ip = s.getsockname()[0]
+                break
+        except OSError:
+            continue
+    ips: list[str] = []
+    try:
+        out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=3).stdout
+        ips = [a for a in out.split() if ":" not in a]
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if route_ip and route_ip not in ips:
+        ips.insert(0, route_ip)
+    return route_ip, [a for a in ips if not a.startswith("127.")]
+
+
+@app.get("/api/network")
+def network(request: Request):
+    """Everything needed to reach the dashboard from the LAN and to point the router at us."""
+    r = state["receiver"]
+    host = os.environ.get("ASL_WEB_HOST", "0.0.0.0")
+    port = int(os.environ.get("ASL_WEB_PORT") or request.url.port or 80)
+    route_ip, ips = _local_ipv4()
+    data = {
+        "edition": EDITION, "hostname": socket.gethostname(),
+        "web_host": host, "web_port": port,
+        "lan_open": host in ("0.0.0.0", "::", ""),
+        "syslog_enabled": cfg["syslog_enabled"], "syslog_port": int(cfg["syslog_port"]),
+        "syslog_listening": bool(r and not r.error), "syslog_error": r.error if r else None,
+        "syslog_received": r.received if r else 0, "syslog_last_from": r.last_from if r else None,
+        "router_host": cfg["router_host"],
+        "firewalls": [n for n in ("ufw", "firewall-cmd") if shutil.which(n)],
+    }
+    if EDITION == "docker":
+        # Inside a container our own IPs are Docker-internal: the browser's address is the useful one.
+        data.update(lan_ips=[], route_ip=None,
+                    settings_file="the ports: section of your docker-compose.yml (UGOS: Docker → Project → Edit)")
+    else:
+        data.update(lan_ips=ips, route_ip=route_ip,
+                    settings_file="/etc/asus-log-sentinel/asus-log-sentinel.env")
+    return data
 
 
 @app.get("/api/summary")
