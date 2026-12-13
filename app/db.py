@@ -126,6 +126,11 @@ class DB:
         r = self._conn.execute("SELECT severity FROM notified WHERE finding_id=?", (fid,)).fetchone()
         return r is None or r[0] != severity
 
+    def notify_state(self, fid: str):
+        """(severity, notified_at) of the last notification for this finding, or None."""
+        r = self._conn.execute("SELECT severity, at FROM notified WHERE finding_id=?", (fid,)).fetchone()
+        return (r[0], datetime.fromisoformat(r[1])) if r else None
+
     def mark_notified(self, fid: str, severity: str):
         with self._lock, self._conn:
             self._conn.execute("INSERT OR REPLACE INTO notified VALUES(?,?,?)",

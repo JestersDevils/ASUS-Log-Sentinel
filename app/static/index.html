@@ -75,6 +75,7 @@ label.f input,label.f select{width:100%;min-width:0}
 label.f input[type=checkbox]{width:auto;justify-self:start}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
 .toast.show{opacity:1}
+a{color:var(--accent)}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 @media (max-width:800px){.tiles{grid-template-columns:repeat(3,1fr)}header{flex-wrap:wrap}label.f{grid-template-columns:1fr}}
 </style>
@@ -167,6 +168,32 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
         <label class="f"><span>Minimum severity</span><select name="webhook_min_severity">
           <option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
       </div>
+      <div class="card" id="emailCard">
+        <h3>Email alerts</h3>
+        <p class="hint" id="emailHint"></p>
+        <label class="f"><span>Send emails</span><input type="checkbox" name="email_enabled"></label>
+        <label class="f"><span>Provider</span><select name="email_provider" id="emailProvider">
+          <option value="gmail">Gmail (App Password)</option>
+          <option value="proton">Proton Mail (SMTP token)</option>
+          <option value="proton_bridge">Proton Mail Bridge</option>
+          <option value="custom">Other SMTP server</option></select></label>
+        <label class="f"><span>Send to</span><input name="email_to" placeholder="you@example.com, other@example.com"></label>
+        <label class="f"><span>Alert level</span><select name="email_min_severity">
+          <option value="critical">Critical only</option><option value="high">High and above</option>
+          <option value="medium">Medium and above</option><option value="low">Low and above</option><option value="info">Everything</option></select></label>
+        <label class="f"><span>Daily summary</span><select name="email_digest_hour"><option value="-1">Off</option><option value="0">00:00</option><option value="1">01:00</option><option value="2">02:00</option><option value="3">03:00</option><option value="4">04:00</option><option value="5">05:00</option><option value="6">06:00</option><option value="7">07:00</option><option value="8">08:00</option><option value="9">09:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select></label>
+        <label class="f"><span>Login / username</span><input name="smtp_user" autocomplete="off" placeholder="you@gmail.com"></label>
+        <label class="f"><span id="pwLabel">App password</span><input name="smtp_password" type="password" autocomplete="new-password"></label>
+        <label class="f"><span>From address</span><input name="email_from" placeholder="(same as login)"></label>
+        <details><summary class="hint" style="cursor:pointer;margin:6px 0">Server details &amp; limits</summary>
+          <label class="f"><span>SMTP server</span><input name="smtp_host" id="smtpHost"></label>
+          <label class="f"><span>Port</span><input name="smtp_port" id="smtpPort" type="number"></label>
+          <label class="f"><span>Security</span><select name="smtp_security" id="smtpSec"><option value="starttls">STARTTLS</option><option value="ssl">SSL/TLS</option><option value="none">None</option></select></label>
+          <label class="f"><span>Min. minutes between alerts</span><input name="email_min_interval_minutes" type="number" min="1"></label>
+          <label class="f"><span>Dashboard link in emails</span><input name="dashboard_url" placeholder="http://192.168.0.50:8765"></label>
+        </details>
+        <button type="button" class="btn" id="emailTestBtn" style="margin-top:8px">Save &amp; send test email</button>
+      </div>
       <div class="card">
         <h3>Housekeeping</h3>
         <label class="f"><span>Keep logs (days)</span><input name="retention_days" type="number" min="1"></label>
@@ -222,6 +249,8 @@ function renderStatus(){
     : `<span>Syslog receiver: <b>port ${c.syslog_port}</b> · ${c.syslog_received} received${c.syslog_last_from?" from "+esc(c.syslog_last_from)+", last <b>"+ago(c.syslog_last_at)+"</b>":""}</span>`);
   if(c.pull_method!=="none") parts.push(c.last_pull_error ? `<span class="err">${c.pull_method.toUpperCase()} pull failed: ${esc(c.last_pull_error)}</span>`
     : `<span>Last ${c.pull_method.toUpperCase()} pull from ${esc(c.router_host)}: <b>${ago(c.last_pull_ok)}</b> (every ${clock(c.poll_interval)})</span>`);
+  if(c.email_enabled) parts.push(c.email_last_error ? `<span class="err">Email failed: ${esc(c.email_last_error)}</span>`
+    : `<span>Last email: <b>${c.email_last_sent ? ago(c.email_last_sent) : "none yet"}</b></span>`);
   parts.push(`<span>Page refresh in <b id="refreshIn"></b></span>`);
   $("#status").innerHTML = parts.join("");
 }
@@ -274,9 +303,24 @@ async function loadDevices(){
   $("#devrows").innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(r.hostname||"—")}</td><td class="mono">${esc(r.mac)}</td><td>${esc(r.ip)}</td><td class="nowrap">${fmt(r.first_seen)}</td><td class="nowrap">${fmt(r.last_seen)}</td></tr>`).join("")
     : `<tr><td colspan="5" class="empty">No DHCP leases seen yet</td></tr>`;
 }
+const PRESETS = {
+  gmail:{host:"smtp.gmail.com",port:587,sec:"starttls",pw:"App password",user:"you@gmail.com",
+    hint:'Uses Gmail\'s official SMTP server. Turn on 2-Step Verification, then create an <b>App Password</b> at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a> and paste the 16 characters below. Your normal Gmail password won\'t work.'},
+  proton:{host:"smtp.protonmail.ch",port:587,sec:"starttls",pw:"SMTP token",user:"you@proton.me",
+    hint:'Proton has no public send API; it offers SMTP instead. In Proton Mail go to <b>Settings → IMAP/SMTP → SMTP tokens</b> (paid plans), generate a token for the address you send from, and paste it below.'},
+  proton_bridge:{host:"127.0.0.1",port:1025,sec:"starttls",pw:"Bridge password",user:"you@proton.me",
+    hint:'For Proton Mail Bridge running on this machine (or set its IP below). Use the username and password that Bridge shows for SMTP, not your Proton login.'},
+  custom:{host:"",port:587,sec:"starttls",pw:"Password",user:"username",hint:'Any SMTP server (Outlook, Fastmail, your ISP, a relay…). Fill in the server details below.'}
+};
+function applyPreset(fill){
+  const p = PRESETS[$("#emailProvider").value] || PRESETS.custom, f = $("#cfg");
+  $("#emailHint").innerHTML = p.hint; $("#pwLabel").textContent = p.pw; f.elements.smtp_user.placeholder = p.user;
+  if(fill){ $("#smtpHost").value = p.host; $("#smtpPort").value = p.port; $("#smtpSec").value = p.sec; }
+}
 async function loadCfg(){
   const c = await api("/api/config"), f = $("#cfg");
   for(const [k,v] of Object.entries(c)){ const el=f.elements[k]; if(!el) continue; if(el.type==="checkbox") el.checked=!!v; else el.value=v; }
+  const blank = !c.smtp_host; applyPreset(blank);
 }
 async function saveCfg(){
   const f=$("#cfg"), body={};
@@ -303,6 +347,10 @@ $("#file").onchange = async e => { let added=0, lines=0;
   toast(`Imported ${lines} lines (${added} new)`); e.target.value=""; load(); };
 $("#cfg").onsubmit = async e => { e.preventDefault(); try{ await saveCfg(); toast("Settings saved"); load(); }catch(err){ toast(err.message); } };
 $("#testBtn").onclick = async () => { try{ await saveCfg(); const r = await api("/api/pull",{method:"POST"}); toast(`Success — ${r.lines} lines read (${r.added} new)`); load(); }catch(err){ toast(err.message); } };
+$("#emailProvider").onchange = () => applyPreset(true);
+$("#emailTestBtn").onclick = async () => { const b=$("#emailTestBtn"); b.disabled=true; b.textContent="Sending…";
+  try{ await saveCfg(); const r = await api("/api/email/test",{method:"POST"}); toast(`Test email sent to ${r.to.join(", ")} (${r.issues} issues)`); load(); }
+  catch(err){ toast(err.message); } finally{ b.disabled=false; b.innerHTML="Save &amp; send test email"; } };
 $("#clearBtn").onclick = async () => { if(!confirm("Delete all stored log lines and devices?")) return; await api("/api/clear",{method:"POST"}); toast("Cleared"); load(); };
 async function refreshAll(){
   nextRefresh = Date.now() + REFRESH_MS;

@@ -16,10 +16,10 @@ No internet connection is needed during install, because all Python dependencies
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.0.1_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.1.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.0.1_arm64.deb pi@raspberrypi.local:~
+   scp .\asus-log-sentinel_1.1.0_arm64.deb pi@raspberrypi.local:~
    ```
 
    Or use a USB stick, or download it on the Pi itself.
@@ -27,7 +27,7 @@ No internet connection is needed during install, because all Python dependencies
 2. On the Pi, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.0.1_arm64.deb
+   sudo apt install ./asus-log-sentinel_1.1.0_arm64.deb
    ```
 
    You can also double-click the file in the desktop file manager. The installer:
@@ -53,6 +53,18 @@ No internet connection is needed during install, because all Python dependencies
 You can also pull logs over SSH or the router's web login, or upload a saved `syslog.txt`. See the **Settings** tab.
 
 Give the Pi a fixed IP address, through a DHCP reservation in the router under **LAN → DHCP Server**, so the router always finds it.
+
+## Email alerts
+
+On the **Settings → Email alerts** card, pick a provider, enter the recipient address(es) and pick an **alert level**, for example *High and above*. Then click **Save & send test email**. The test email shows the current issues at that level.
+
+- **Gmail:** turn on 2-Step Verification. Create an App Password at https://myaccount.google.com/apppasswords and paste it in the *App password* field. Your normal password won't work.
+- **Proton Mail:** Proton has no public sending API, so it uses SMTP. Generate a token under *Settings → IMAP/SMTP → SMTP tokens* (paid plans), or use Proton Mail Bridge.
+
+Once set up:
+- New issues at or above the level are emailed within about a minute, batched together. Each issue is emailed once, and again only if its severity changes or it comes back after a day.
+- You can also choose a **daily summary** hour.
+- The status line shows when the last email went out, or why it failed.
 
 ## Configure
 

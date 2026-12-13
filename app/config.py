@@ -10,7 +10,7 @@ from .edition import PROFILE
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", PROFILE["data_dir"]))
 CONFIG_FILE = DATA_DIR / "config.json"
-SECRET_KEYS = {"ssh_password", "http_password"}
+SECRET_KEYS = {"ssh_password", "http_password", "smtp_password"}
 
 DEFAULTS: dict = {
     "router_host": "192.168.50.1",
@@ -33,6 +33,20 @@ DEFAULTS: dict = {
     "learning_hours": 24,
     "webhook_url": "",
     "webhook_min_severity": "high",
+    # Email alerts (SMTP: Gmail app password, Proton SMTP token / Bridge, or any server)
+    "email_enabled": False,
+    "email_provider": "gmail",          # gmail | proton | proton_bridge | custom
+    "smtp_host": "",                    # blank = provider default
+    "smtp_port": 0,                     # 0 = provider default
+    "smtp_security": "",                # starttls | ssl | none ; blank = provider default
+    "smtp_user": "",
+    "smtp_password": "",
+    "email_from": "",                   # blank = smtp_user
+    "email_to": "",                     # comma-separated
+    "email_min_severity": "high",
+    "email_min_interval_minutes": 15,   # at most one alert email per this many minutes
+    "email_digest_hour": -1,            # 0-23 = daily summary at that hour, -1 = off
+    "dashboard_url": "",                # link put in emails, e.g. http://192.168.0.50:8765
 }
 
 _ENV = {k: "ASL_" + k.upper() for k in DEFAULTS}

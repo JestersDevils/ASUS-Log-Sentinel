@@ -40,7 +40,7 @@ UGOS Pro installs third-party apps through its **Docker** app as a *Project* (a 
 
 ### Option A: import the ready-made image (no command line)
 
-1. **Docker → Image → Add → Import from local**, then choose `asus-log-sentinel-1.0.1-amd64.tar` (the `.tar.gz` works too if your UGOS version accepts it).
+1. **Docker → Image → Add → Import from local**, then choose `asus-log-sentinel-1.1.0-amd64.tar` (the `.tar.gz` works too if your UGOS version accepts it).
 2. **Docker → Project → Create**: name it `asus-log-sentinel`, paste [`ugos/docker-compose.yml`](ugos/docker-compose.yml) and edit `TZ` and `ASL_ROUTER_HOST`. Then **Deploy**.
 3. Open `http://<NAS-IP>:8765` (http, not https).
 
@@ -67,6 +67,10 @@ Then open `http://<host>:8080`.
 4. Within a minute the status line in the app shows "*N received from 192.168.x.1*".
 
 Set `TZ` in the compose file to your local time zone. ASUS logs carry no year or time zone, so the app reads them as container-local time.
+
+## Email alerts
+
+On **Settings → Email alerts**, pick Gmail (App Password), Proton Mail (SMTP token or Bridge) or any SMTP server. Choose the recipients and the alert level, then click **Save & send test email**. New issues at or above that level are emailed automatically, and there's an optional daily summary.
 
 ## Configuration
 

@@ -1,5 +1,5 @@
 # UGREEN UGOS Pro — paste this into Docker → Project → Create.
-# First import the image: Docker → Image → Add → Import from local → asus-log-sentinel-1.0.1-amd64.tar
+# First import the image: Docker → Image → Add → Import from local → asus-log-sentinel-1.1.0-amd64.tar
 services:
   asus-log-sentinel:
     image: asus-log-sentinel:latest

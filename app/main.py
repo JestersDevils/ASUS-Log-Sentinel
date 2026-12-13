@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import collectors
+from . import notify
 from .analyzer import SEVERITIES, analyze, extract_devices
 from .config import DATA_DIR, Config
 from .edition import EDITION, render_index
@@ -27,14 +28,15 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
 cfg = Config()
 db = DB(DATA_DIR / "sentinel.db")
 state = {"last_pull": None, "last_pull_ok": None, "last_pull_error": None, "last_pull_added": 0,
-         "receiver": None, "pull_running": False}
+         "receiver": None, "pull_running": False,
+         "email_last_sent": None, "email_last_error": None, "email_last_kind": None, "email_last_try": 0.0}
 
 
 # ------------------------------------------------------------------ ingest
@@ -120,6 +122,60 @@ async def notify_new_findings():
             return
 
 
+# ------------------------------------------------------------------ email
+def _email_due(f: dict) -> bool:
+    """New finding, a severity change, or fresh activity more than a day after the last email."""
+    prev = db.notify_state("email:" + f["id"])
+    if prev is None:
+        return True
+    sev, at = prev
+    if sev != f["severity"]:
+        return True
+    last = datetime.fromisoformat(f["last_seen"]) if f.get("last_seen") else None
+    return bool(last and last > at and datetime.now() - at > timedelta(hours=24))
+
+
+async def send_findings_email(kind: str, findings: list[dict], hours: int = 24):
+    to = notify.recipients(cfg["email_to"])
+    msg = notify.build_email(findings, kind=kind, min_severity=cfg["email_min_severity"],
+                             sender=cfg["email_from"] or cfg["smtp_user"], to=to, router=cfg["router_host"],
+                             dashboard_url=cfg["dashboard_url"], hours=hours)
+    try:
+        await asyncio.to_thread(notify.send_email, cfg, msg)
+    except notify.EmailError as e:
+        state["email_last_error"] = str(e)
+        raise
+    state.update(email_last_sent=datetime.now().isoformat(timespec="seconds"), email_last_error=None,
+                 email_last_kind=kind)
+    log.info("Sent %s email to %s (%d issues)", kind, ", ".join(to), len(findings))
+
+
+async def email_tick():
+    if not cfg["email_enabled"] or not cfg["email_to"]:
+        return
+    findings = notify.at_or_above(compute_findings(24), cfg["email_min_severity"])
+    # Immediate alerts, batched and rate-limited.
+    due = [f for f in findings if _email_due(f)]
+    interval = max(1, int(cfg["email_min_interval_minutes"])) * 60
+    if due and time.monotonic() - state["email_last_try"] >= interval:
+        state["email_last_try"] = time.monotonic()
+        try:
+            await send_findings_email("alert", due)
+            for f in due:
+                db.mark_notified("email:" + f["id"], f["severity"])
+        except notify.EmailError as e:
+            log.warning("Alert email failed: %s", e)
+    # Daily digest.
+    hour = int(cfg["email_digest_hour"])
+    today = datetime.now().date().isoformat()
+    if 0 <= hour <= 23 and datetime.now().hour == hour and db.meta("last_digest") != today:
+        db.set_meta("last_digest", today)
+        try:
+            await send_findings_email("digest", findings)
+        except notify.EmailError as e:
+            log.warning("Digest email failed: %s", e)
+
+
 # ------------------------------------------------------------------ background
 async def start_receiver():
     if state["receiver"]:
@@ -146,6 +202,7 @@ async def background_loop():
             if now - last_housekeeping >= 60:
                 last_housekeeping = now
                 await notify_new_findings()
+                await email_tick()
                 db.prune(int(cfg["retention_days"]))
         except Exception:  # never let the loop die
             log.exception("background loop error")
@@ -205,6 +262,8 @@ def summary(hours: int = 168):
             "syslog_enabled": cfg["syslog_enabled"], "syslog_port": cfg["syslog_port"],
             "syslog_received": r.received if r else 0, "syslog_last_from": r.last_from if r else None,
             "syslog_last_at": r.last_at if r else None, "poll_interval": cfg["poll_interval"],
+            "email_enabled": cfg["email_enabled"], "email_last_sent": state["email_last_sent"],
+            "email_last_error": state["email_last_error"], "email_last_kind": state["email_last_kind"],
             "syslog_error": r.error if r else None,
         },
     }
@@ -251,6 +310,17 @@ async def set_config(request: Request):
     if (cfg["syslog_enabled"], cfg["syslog_port"]) != old:
         await start_receiver()
     return cfg.public()
+
+
+@app.post("/api/email/test")
+async def email_test():
+    """Send the current issues (last 24 h, at/above the email alert level) right now."""
+    try:
+        findings = notify.at_or_above(compute_findings(24), cfg["email_min_severity"])
+        await send_findings_email("test", findings)
+    except notify.EmailError as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True, "issues": len(findings), "to": notify.recipients(cfg["email_to"])}
 
 
 @app.post("/api/clear")
