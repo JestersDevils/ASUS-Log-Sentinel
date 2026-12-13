@@ -22,6 +22,40 @@ Ready-made downloads (the UGOS image `.tar` and the Pi `.deb`) are attached to t
 
 The web dashboard is on port **8765** in the UGREEN and Pi installs.
 
+## Repository layout
+
+Both editions run the **same application code**. Only the packaging differs.
+
+```
+app/              shared application: log parser, rule engine, collectors, web UI, API
+  edition.py      per-edition defaults (data folder, syslog port, page wording) chosen by ASL_EDITION
+tests/            unit tests for the shared code
+samples/          synthetic router log that triggers most rules
+docker/           Docker / UGREEN packaging: Dockerfile, compose files, UGOS project files
+raspberry-pi/     Raspberry Pi packaging: systemd service, Debian package scripts
+```
+
+| | Docker / UGREEN | Raspberry Pi |
+|---|---|---|
+| `ASL_EDITION` | `docker` (set in the Dockerfile) | `pi` (set in the systemd unit) |
+| Data folder | `/data` (volume) | `/var/lib/asus-log-sentinel` |
+| Syslog port | 5514 in the container (mapped by Docker) | 514 directly |
+| Build | `docker/scripts/build-image-tar.sh` | `raspberry-pi/scripts/build-deb.sh` |
+
+Development, from the repository root:
+
+```bash
+pip install -r requirements.txt pytest
+```
+
+```bash
+python -m pytest tests
+```
+
+```bash
+DATA_DIR=./data uvicorn app.main:app --reload --port 8765
+```
+
 ## Credits
 
 The router web-login method and log-format knowledge come from the Apache-2.0 [asusrouter](https://github.com/Vaskivskyi/asusrouter) library.

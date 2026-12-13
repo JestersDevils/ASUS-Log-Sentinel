@@ -1,4 +1,0 @@
-fastapi==0.168.0
-uvicorn==0.54.0
-paramiko==5.1.0
-httpx==0.29.0

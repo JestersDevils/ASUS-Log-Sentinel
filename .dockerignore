@@ -1,0 +1,10 @@
+.git
+dist/
+data/
+docs/
+tests/
+samples/
+raspberry-pi/
+**/__pycache__
+*.tar*
+*.deb

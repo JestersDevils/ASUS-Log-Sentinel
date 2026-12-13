@@ -1,10 +1,11 @@
+# Build from the repository root:  docker build -f docker/Dockerfile -t asus-log-sentinel .
 FROM python:3.12-slim
 
 LABEL org.opencontainers.image.title="ASUS Log Sentinel" \
       org.opencontainers.image.description="Collects ASUS router logs and highlights security and stability issues" \
       org.opencontainers.image.licenses="MIT"
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data TZ=UTC
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ASL_EDITION=docker DATA_DIR=/data TZ=UTC
 WORKDIR /opt/sentinel
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

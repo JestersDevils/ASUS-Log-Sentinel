@@ -48,12 +48,12 @@ Data is kept in a Docker-managed volume, so no folder has to be created first. I
 
 ### Option B: build on the NAS
 
-Copy this whole folder to `/volume1/docker/asus-log-sentinel/src`. Then create a Project with [`ugos/docker-compose.build-on-nas.yml`](ugos/docker-compose.build-on-nas.yml).
+Copy the whole repository (every folder, not just `docker/`) to `/volume1/docker/asus-log-sentinel/src`. Then create a Project with [`ugos/docker-compose.build-on-nas.yml`](ugos/docker-compose.build-on-nas.yml).
 
 ## Install with plain Docker (any Linux box, Synology, Unraid, Pi…)
 
 ```bash
-docker compose up -d --build
+cd docker && docker compose up -d --build
 ```
 
 Then open `http://<host>:8080`.
@@ -85,6 +85,8 @@ Everything can be set in the web UI (**Settings**). It is saved to `/data/config
 
 ## Development
 
+The app code is shared with the Raspberry Pi edition and lives at the repository root (`app/`, `tests/`). Run these from the repository root:
+
 ```bash
 pip install -r requirements.txt pytest
 ```
@@ -94,11 +96,11 @@ python -m pytest tests
 ```
 
 ```bash
-DATA_DIR=./data uvicorn app.main:app --reload --port 8080
+ASL_EDITION=docker DATA_DIR=./data uvicorn app.main:app --reload --port 8080
 ```
 
 ```bash
-scripts/build-image-tar.sh amd64   # → dist/*.tar.gz for UGOS import
+docker/scripts/build-image-tar.sh amd64   # → dist/*.tar.gz for UGOS import
 ```
 
 `samples/syslog-sample.txt` is a synthetic log that triggers most rules. Upload it to see the UI populated.

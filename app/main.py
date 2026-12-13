@@ -13,12 +13,13 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import collectors
 from .analyzer import SEVERITIES, analyze, extract_devices
 from .config import DATA_DIR, Config
+from .edition import EDITION, render_index
 from .db import DB
 from .parser import LogLine, parse_text
 
@@ -183,7 +184,7 @@ async def basic_auth(request: Request, call_next):
 # ------------------------------------------------------------------ API
 @app.get("/healthz")
 def healthz():
-    return {"ok": True, "version": VERSION}
+    return {"ok": True, "version": VERSION, "edition": EDITION}
 
 
 @app.get("/api/summary")
@@ -194,7 +195,7 @@ def summary(hours: int = 168):
         counts[f["severity"]] += 1
     r = state["receiver"]
     return {
-        "version": VERSION, "hours": hours, "counts": counts, "findings": findings,
+        "version": VERSION, "edition": EDITION, "hours": hours, "counts": counts, "findings": findings,
         "server_time": datetime.now().isoformat(timespec="seconds"),
         "stats": db.stats(),
         "collector": {
@@ -258,9 +259,12 @@ def clear():
     return {"ok": True}
 
 
-@app.get("/")
+_INDEX = render_index((STATIC / "index.html").read_text(encoding="utf-8"))
+
+
+@app.get("/", response_class=HTMLResponse)
 def index():
-    return FileResponse(STATIC / "index.html")
+    return _INDEX
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

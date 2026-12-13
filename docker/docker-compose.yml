@@ -1,8 +1,10 @@
 # Generic Docker / docker compose deployment.
-#   docker compose up -d --build      → http://<host>:8080
+#   cd docker && docker compose up -d --build      → http://<host>:8080
 services:
   asus-log-sentinel:
-    build: .
+    build:
+      context: ..             # repository root (shared app code)
+      dockerfile: docker/Dockerfile
     image: asus-log-sentinel:latest
     container_name: asus-log-sentinel
     restart: unless-stopped

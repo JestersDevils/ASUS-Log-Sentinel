@@ -1,4 +1,4 @@
-"""Settings: defaults <- environment variables (/etc/asus-log-sentinel/asus-log-sentinel.env) <- $DATA_DIR/config.json (edited from the web UI)."""
+"""Settings: edition defaults <- ASL_* environment variables <- $DATA_DIR/config.json (edited from the web UI)."""
 from __future__ import annotations
 
 import json
@@ -6,7 +6,9 @@ import os
 import threading
 from pathlib import Path
 
-DATA_DIR = Path(os.environ.get("DATA_DIR", "/var/lib/asus-log-sentinel"))
+from .edition import PROFILE
+
+DATA_DIR = Path(os.environ.get("DATA_DIR", PROFILE["data_dir"]))
 CONFIG_FILE = DATA_DIR / "config.json"
 SECRET_KEYS = {"ssh_password", "http_password"}
 
@@ -16,7 +18,7 @@ DEFAULTS: dict = {
     "pull_method": "none",
     "poll_interval": 300,
     "syslog_enabled": True,
-    "syslog_port": 514,
+    "syslog_port": PROFILE["syslog_port"],
     "ssh_port": 22,
     "ssh_user": "admin",
     "ssh_password": "",

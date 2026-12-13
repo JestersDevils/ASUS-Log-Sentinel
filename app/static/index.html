@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ASUS Log Sentinel · Raspberry Pi</title>
+<title>{{TITLE}}</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z' fill='%23257de0'/></svg>">
 <style>
 :root{
@@ -81,7 +81,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
 </head>
 <body>
 <header>
-  <h1><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z" fill="var(--accent)"/><path d="m11 16 4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>ASUS Log Sentinel <small style="font-weight:500;color:var(--text2);font-size:12px">Raspberry Pi</small></h1>
+  <h1><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z" fill="var(--accent)"/><path d="m11 16 4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>ASUS Log Sentinel{{EDITION_BADGE}}</h1>
   <nav>
     <button data-tab="issues" class="active">Issues</button>
     <button data-tab="logs">Logs</button>
@@ -138,9 +138,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
       </div>
       <div class="card">
         <h3>1 · Syslog receiver <small style="color:var(--good)">recommended</small></h3>
-        <p class="hint">On the router: <b>Administration → System → Remote Log Server</b> = this Raspberry Pi's IP, port <code>514</code> (the standard syslog port, used when your firmware has no port field). Real-time and no router password needed.</p>
+        <p class="hint">On the router: <b>Administration → System → Remote Log Server</b> = {{SYSLOG_HINT}}. Real-time and no router password needed.</p>
         <label class="f"><span>Enabled</span><input type="checkbox" name="syslog_enabled"></label>
-        <label class="f"><span>Listen port</span><input name="syslog_port" type="number"></label>
+        <label class="f"><span>{{SYSLOG_PORT_LABEL}}</span><input name="syslog_port" type="number"></label>
       </div>
       <div class="card">
         <h3>2 · SSH pull</h3>
@@ -148,7 +148,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
         <label class="f"><span>Port</span><input name="ssh_port" type="number"></label>
         <label class="f"><span>Username</span><input name="ssh_user"></label>
         <label class="f"><span>Password</span><input name="ssh_password" type="password"></label>
-        <label class="f"><span>Private key path</span><input name="ssh_key_path" placeholder="/var/lib/asus-log-sentinel/id_ed25519 (optional)"></label>
+        <label class="f"><span>Private key path</span><input name="ssh_key_path" placeholder="{{KEY_PATH_EXAMPLE}} (optional)"></label>
         <label class="f"><span>Command</span><input name="ssh_command"></label>
       </div>
       <div class="card">
