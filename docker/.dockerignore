@@ -1,0 +1,6 @@
+data/
+dist/
+tests/
+**/__pycache__
+*.tar*
+.git

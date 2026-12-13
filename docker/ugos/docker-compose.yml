@@ -1,0 +1,20 @@
+# UGREEN UGOS Pro — paste this into Docker → Project → Create.
+# First import the image: Docker → Image → Add → Import from local → asus-log-sentinel-1.0.1-amd64.tar
+services:
+  asus-log-sentinel:
+    image: asus-log-sentinel:latest
+    container_name: asus-log-sentinel
+    restart: unless-stopped
+    ports:
+      - "8765:8080"          # web UI → http://<NAS-IP>:8765   (change 8765 if that port is taken)
+      - "5514:5514/udp"      # syslog from the router
+      - "5514:5514/tcp"
+    volumes:
+      - sentinel-data:/data  # Docker-managed volume: no folder needs to exist beforehand
+    environment:
+      TZ: "America/New_York"          # your time zone (router logs are local time)
+      ASL_ROUTER_HOST: "192.168.50.1" # your router's LAN IP
+      # ASL_APP_PASSWORD: "change-me" # optional password for the web UI
+
+volumes:
+  sentinel-data:

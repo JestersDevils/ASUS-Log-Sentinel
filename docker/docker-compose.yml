@@ -1,0 +1,20 @@
+# Generic Docker / docker compose deployment.
+#   docker compose up -d --build      → http://<host>:8080
+services:
+  asus-log-sentinel:
+    build: .
+    image: asus-log-sentinel:latest
+    container_name: asus-log-sentinel
+    restart: unless-stopped
+    ports:
+      - "8080:8080"          # web UI
+      - "5514:5514/udp"      # syslog from the router (set router "Remote Log Server" port to 5514)
+      - "5514:5514/tcp"
+      # - "514:5514/udp"     # use this instead if your router firmware has no port field (always sends to 514)
+    volumes:
+      - ./data:/data
+    environment:
+      TZ: "America/New_York"         # set to the router's time zone so timestamps line up
+      ASL_ROUTER_HOST: "192.168.50.1"
+      # ASL_APP_PASSWORD: "change-me" # optional: protect the web UI (any username)
+      # Everything else can be configured in the web UI → Settings.

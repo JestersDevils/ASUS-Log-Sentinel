@@ -1,0 +1,17 @@
+# UGOS Pro alternative: build the image on the NAS itself (no tar import needed).
+# Copy the whole asus-log-sentinel folder to /volume1/docker/asus-log-sentinel/src first.
+services:
+  asus-log-sentinel:
+    build: /volume1/docker/asus-log-sentinel/src
+    image: asus-log-sentinel:latest
+    container_name: asus-log-sentinel
+    restart: unless-stopped
+    ports:
+      - "8765:8080"
+      - "5514:5514/udp"
+      - "5514:5514/tcp"
+    volumes:
+      - /volume1/docker/asus-log-sentinel/data:/data
+    environment:
+      TZ: "America/New_York"
+      ASL_ROUTER_HOST: "192.168.50.1"

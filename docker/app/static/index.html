@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASUS Log Sentinel</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z' fill='%23257de0'/></svg>">
+<style>
+:root{
+  --bg:#f4f5f7;--surface:#ffffff;--text:#191919;--text2:#666;--line:#e7e7e7;--axis:#c2c2c2;
+  --ring:rgba(11,11,11,.10);--accent:#257de0;--good:#006c10;
+  --sev-critical:#dc3c3d;--sev-high:#f18a59;--sev-medium:#fbb315;--sev-low:#257de0;--sev-info:#8a8a8a;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme=light])){
+  --bg:#111;--surface:#191919;--text:#efefef;--text2:#9c9c9c;--line:#303030;--axis:#474747;
+  --ring:rgba(255,255,255,.10);--accent:#338ced;--good:#53c556;--sev-low:#338ced;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#111;--surface:#191919;--text:#efefef;--text2:#9c9c9c;--line:#303030;--axis:#474747;
+  --ring:rgba(255,255,255,.10);--accent:#338ced;--good:#53c556;--sev-low:#338ced;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;font-variant-numeric:tabular-nums;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;display:flex;align-items:center;gap:8px}
+header nav{display:flex;gap:4px;margin-left:12px}
+header nav button,.btn{border:1px solid var(--ring);background:transparent;color:var(--text);padding:7px 12px;border-radius:8px;cursor:pointer;font:inherit}
+header nav button.active{background:var(--accent);color:#fff;border-color:transparent}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn:hover,header nav button:hover{filter:brightness(1.08)}
+.spacer{flex:1}
+select,input,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--ring);border-radius:8px;padding:7px 10px}
+main{max-width:1200px;margin:0 auto;padding:20px 24px 60px}
+.status{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--text2);font-size:13px;margin-bottom:16px}
+.status b{color:var(--text);font-weight:600}
+.status .err{color:var(--sev-critical)}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.tile{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left;color:var(--text);font:inherit}
+.tile.sel{outline:2px solid var(--accent)}
+.tile .lab{display:flex;align-items:center;gap:6px;color:var(--text2);font-size:13px;text-transform:capitalize}
+.tile .num{font-size:30px;font-weight:650;font-variant-numeric:tabular-nums;margin-top:4px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.filters{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.finding{display:grid;grid-template-columns:4px 1fr auto;cursor:pointer}
+.finding .bar{background:var(--c)}
+.finding .body{padding:12px 16px}
+.finding .meta{padding:12px 16px;text-align:right;color:var(--text2);font-size:12px;white-space:nowrap}
+.finding .meta .count{font-size:20px;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.ttl{font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.03em;padding:2px 7px;border-radius:999px;background:var(--c);color:#fff;display:inline-flex;gap:4px;align-items:center}
+.badge.medium{color:#0b0b0b}
+.chip{font-size:11px;color:var(--text2);border:1px solid var(--ring);border-radius:999px;padding:1px 7px}
+.key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--text2)}
+.desc{color:var(--text2);margin-top:4px}
+.more{display:none;grid-column:2 / 4;padding:0 16px 14px}
+.finding.open .more{display:block}
+.rec{background:var(--bg);border-radius:8px;padding:10px 12px;margin:6px 0 10px}
+.rec b{color:var(--good)}
+pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--bg);border-radius:8px;padding:10px 12px;overflow-x:auto;margin:0;white-space:pre-wrap;word-break:break-all}
+.det{font-size:12.5px;color:var(--text2);margin-bottom:8px}
+.empty{text-align:center;color:var(--text2);padding:50px 20px}
+.empty h2{color:var(--text);font-size:18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text2);font-weight:600;position:sticky;top:0;background:var(--surface)}
+td.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;word-break:break-all}
+td.nowrap{white-space:nowrap}
+.tablewrap{max-height:70vh;overflow:auto}
+.settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.settings .card{padding:16px 18px}
+.settings h3{margin:0 0 4px;font-size:15px}
+.settings p.hint{color:var(--text2);margin:0 0 12px;font-size:12.5px;line-height:1.45}
+label.f{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:8px 0}
+label.f span{color:var(--text2);font-size:13px}
+label.f input,label.f select{width:100%;min-width:0}
+label.f input[type=checkbox]{width:auto;justify-self:start}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 16px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
+@media (max-width:800px){.tiles{grid-template-columns:repeat(3,1fr)}header{flex-wrap:wrap}label.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1><svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 8 5 13 12 15 7-2 12-7 12-15V7z" fill="var(--accent)"/><path d="m11 16 4 4 7-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>ASUS Log Sentinel</h1>
+  <nav>
+    <button data-tab="issues" class="active">Issues</button>
+    <button data-tab="logs">Logs</button>
+    <button data-tab="devices">Devices</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <div class="spacer"></div>
+  <select id="hours" aria-label="Time range">
+    <option value="24">Last 24 hours</option>
+    <option value="168" selected>Last 7 days</option>
+    <option value="720">Last 30 days</option>
+    <option value="8760">Everything</option>
+  </select>
+  <button class="btn" id="pullBtn" title="Fetch logs from the router now">Pull now</button>
+  <button class="btn" id="uploadBtn" title="Upload a saved syslog.txt">Upload log</button>
+  <input type="file" id="file" accept=".txt,.log,text/plain" hidden multiple>
+</header>
+
+<main>
+  <div class="status" id="status"></div>
+
+  <section id="tab-issues">
+    <div class="tiles" id="tiles"></div>
+    <div class="filters">
+      <select id="cat"><option value="">All categories</option></select>
+      <input id="fq" placeholder="Filter issues…" style="flex:1;min-width:180px">
+    </div>
+    <div id="findings"></div>
+  </section>
+
+  <section id="tab-logs" hidden>
+    <div class="filters">
+      <input id="lq" placeholder="Search log text (e.g. dropbear, WAN, 192.168.)" style="flex:1">
+      <button class="btn" id="lgo">Search</button>
+    </div>
+    <div class="card tablewrap"><table><thead><tr><th>Time</th><th>Program</th><th>Message</th><th>Source</th></tr></thead><tbody id="logrows"></tbody></table></div>
+  </section>
+
+  <section id="tab-devices" hidden>
+    <p class="status">Devices learned from DHCP leases in the log. Devices first seen after the learning period are flagged as <b>new</b> on the Issues tab.</p>
+    <div class="card tablewrap"><table><thead><tr><th>Hostname</th><th>MAC</th><th>IP</th><th>First seen</th><th>Last seen</th></tr></thead><tbody id="devrows"></tbody></table></div>
+  </section>
+
+  <section id="tab-settings" hidden>
+    <form id="cfg" class="settings" autocomplete="off">
+      <div class="card">
+        <h3>Router</h3>
+        <p class="hint">Your ASUS router's LAN address (often 192.168.50.1 or 192.168.1.1, or router.asus.com).</p>
+        <label class="f"><span>Router address</span><input name="router_host"></label>
+        <label class="f"><span>Pull logs via</span><select name="pull_method">
+          <option value="none">Don't pull (syslog / upload only)</option>
+          <option value="ssh">SSH</option><option value="http">Web login (HTTP/HTTPS)</option></select></label>
+        <label class="f"><span>Pull every (seconds)</span><input name="poll_interval" type="number" min="30"></label>
+      </div>
+      <div class="card">
+        <h3>1 · Syslog receiver <small style="color:var(--good)">recommended</small></h3>
+        <p class="hint">On the router: <b>Administration → System → Remote Log Server</b> = this NAS's IP, port = the host port you mapped (default <code>5514</code>; use 514 if your firmware has no port field). Real-time and no router password needed.</p>
+        <label class="f"><span>Enabled</span><input type="checkbox" name="syslog_enabled"></label>
+        <label class="f"><span>Listen port (in container)</span><input name="syslog_port" type="number"></label>
+      </div>
+      <div class="card">
+        <h3>2 · SSH pull</h3>
+        <p class="hint">Router: <b>Administration → System → Enable SSH = LAN only</b>. Reads <code>/tmp/syslog.log</code> (+ rotated <code>-1</code>).</p>
+        <label class="f"><span>Port</span><input name="ssh_port" type="number"></label>
+        <label class="f"><span>Username</span><input name="ssh_user"></label>
+        <label class="f"><span>Password</span><input name="ssh_password" type="password"></label>
+        <label class="f"><span>Private key path</span><input name="ssh_key_path" placeholder="/data/id_ed25519 (optional)"></label>
+        <label class="f"><span>Command</span><input name="ssh_command"></label>
+      </div>
+      <div class="card">
+        <h3>3 · Web login pull</h3>
+        <p class="hint">Logs in like the ASUS Router phone app (won't log you out of the browser) and dumps the system log. Use HTTPS + port 8443 if you enabled HTTPS-only LAN access.</p>
+        <label class="f"><span>Scheme</span><select name="http_scheme"><option>http</option><option>https</option></select></label>
+        <label class="f"><span>Port</span><input name="http_port" type="number"></label>
+        <label class="f"><span>Username</span><input name="http_user"></label>
+        <label class="f"><span>Password</span><input name="http_password" type="password"></label>
+        <label class="f"><span>Verify TLS cert</span><input type="checkbox" name="http_verify_tls"></label>
+      </div>
+      <div class="card">
+        <h3>Alerts</h3>
+        <p class="hint">Optional webhook for new issues: ntfy (<code>https://ntfy.sh/your-topic</code>), Discord, Slack, Home Assistant, etc.</p>
+        <label class="f"><span>Webhook URL</span><input name="webhook_url" placeholder="https://…"></label>
+        <label class="f"><span>Minimum severity</span><select name="webhook_min_severity">
+          <option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
+      </div>
+      <div class="card">
+        <h3>Housekeeping</h3>
+        <label class="f"><span>Keep logs (days)</span><input name="retention_days" type="number" min="1"></label>
+        <label class="f"><span>Device learning (hours)</span><input name="learning_hours" type="number" min="0"></label>
+        <p class="hint">Devices seen during the learning period after first start are treated as known.</p>
+        <button type="button" class="btn" id="clearBtn">Delete all stored logs</button>
+      </div>
+      <div style="grid-column:1/-1;display:flex;gap:8px">
+        <button class="btn primary" type="submit">Save settings</button>
+        <button class="btn" type="button" id="testBtn">Save &amp; test pull</button>
+      </div>
+    </form>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const SEV = ["critical","high","medium","low","info"];
+const ICON = {critical:"⛔",high:"▲",medium:"◆",low:"●",info:"ℹ"};
+const CATS = {security:"Security",connectivity:"Internet",network:"Network",wifi:"Wi-Fi",stability:"Stability",storage:"Storage",other:"Other"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = t => t ? new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+// Server timestamps are NAS-local time; measure against the NAS clock so time zones can't skew it.
+let clockSkew = 0;  // ms to add to Date.now() to get NAS "now"
+const parseLocal = t => new Date(t).getTime();
+function elapsed(t){ if(!t) return null; return Math.max(0, (Date.now() + clockSkew - parseLocal(t)) / 1000); }
+function clock(sec){
+  const d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60), s=Math.floor(sec%60);
+  const pad=n=>String(n).padStart(2,"0");
+  return (d?d+"d ":"") + (d||h ? h+":"+pad(m) : m) + ":" + pad(s);
+}
+const ago = t => { const e = elapsed(t); return e==null ? "never" : `<span class="clock" data-t="${esc(t)}">${clock(e)}</span> ago`; };
+const REFRESH_MS = 5*60*1000;
+let nextRefresh = Date.now() + REFRESH_MS;
+let data = null, sevFilter = "", openIds = new Set();
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),4000); }
+async function api(path, opts={}){ const r = await fetch(path, opts); const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || r.statusText); return j; }
+
+async function load(){
+  try { data = await api(`/api/summary?hours=${$("#hours").value}`); } catch(e){ toast(e.message); return; }
+  clockSkew = parseLocal(data.server_time) - Date.now();
+  renderStatus(); renderTiles(); renderFindings();
+}
+
+function renderStatus(){
+  const c = data.collector, s = data.stats;
+  const parts = [`<span><b>${s.lines.toLocaleString()}</b> log lines stored</span>`,
+    `<span>Last new data: <b>${ago(s.last_ingest)}</b></span>`];
+  if(c.syslog_enabled) parts.push(c.syslog_error ? `<span class="err">Syslog receiver error: ${esc(c.syslog_error)}</span>`
+    : `<span>Syslog receiver: <b>port ${c.syslog_port}</b> · ${c.syslog_received} received${c.syslog_last_from?" from "+esc(c.syslog_last_from)+", last <b>"+ago(c.syslog_last_at)+"</b>":""}</span>`);
+  if(c.pull_method!=="none") parts.push(c.last_pull_error ? `<span class="err">${c.pull_method.toUpperCase()} pull failed: ${esc(c.last_pull_error)}</span>`
+    : `<span>Last ${c.pull_method.toUpperCase()} pull from ${esc(c.router_host)}: <b>${ago(c.last_pull_ok)}</b> (every ${clock(c.poll_interval)})</span>`);
+  parts.push(`<span>Page refresh in <b id="refreshIn"></b></span>`);
+  $("#status").innerHTML = parts.join("");
+}
+
+function renderTiles(){
+  $("#tiles").innerHTML = SEV.map(s => `<button class="tile ${sevFilter===s?"sel":""}" data-sev="${s}" style="--c:var(--sev-${s})" aria-pressed="${sevFilter===s}">
+    <div class="lab"><span class="dot" style="background:var(--sev-${s})"></span>${ICON[s]} ${s}</div>
+    <div class="num">${data.counts[s]}</div></button>`).join("");
+  const cats = [...new Set(data.findings.map(f=>f.category))];
+  const cur = $("#cat").value;
+  $("#cat").innerHTML = `<option value="">All categories</option>` + cats.map(c=>`<option value="${c}" ${c===cur?"selected":""}>${CATS[c]||c}</option>`).join("");
+}
+
+function renderFindings(){
+  const q = $("#fq").value.toLowerCase(), cat = $("#cat").value;
+  const list = data.findings.filter(f => (!sevFilter||f.severity===sevFilter) && (!cat||f.category===cat) &&
+    (!q || (f.title+f.key+f.description+f.samples.join(" ")).toLowerCase().includes(q)));
+  if(!data.stats.lines){
+    $("#findings").innerHTML = `<div class="card empty"><h2>No router logs yet</h2>
+      <p>Point your router's <b>Remote Log Server</b> at this NAS, set up SSH / web pull in <a href="#" onclick="tab('settings');return false">Settings</a>,<br>
+      or click <b>Upload log</b> and pick a <code>syslog.txt</code> saved from the router's System Log page.</p></div>`; return;
+  }
+  if(!list.length){ $("#findings").innerHTML = `<div class="card empty"><h2>✓ Nothing to worry about</h2><p>No issues match in this time range.</p></div>`; return; }
+  $("#findings").innerHTML = list.map(f => {
+    const det = Object.entries(f.details||{}).filter(([k,v])=>v!==""&&v!=null).map(([k,v]) =>
+      `<b>${esc(k.replace(/_/g," "))}:</b> ${esc(Array.isArray(v)?v.join(", "):v)}`).join(" &nbsp;·&nbsp; ");
+    return `<div class="card finding ${openIds.has(f.id)?"open":""}" data-id="${esc(f.id)}" style="--c:var(--sev-${f.severity})">
+      <div class="bar"></div>
+      <div class="body">
+        <div class="ttl"><span class="badge ${f.severity}">${ICON[f.severity]} ${f.severity}</span>${esc(f.title)}
+          <span class="chip">${CATS[f.category]||f.category}</span></div>
+        ${f.key && f.key!=="-" ? `<div class="key">${esc(f.key)}</div>` : ""}
+        <div class="desc">${esc(f.description)}</div>
+      </div>
+      <div class="meta"><div class="count">${f.count.toLocaleString()}×</div>last ${fmt(f.last_seen)}<br>first ${fmt(f.first_seen)}</div>
+      <div class="more">
+        <div class="rec"><b>What to do:</b> ${esc(f.recommendation)}</div>
+        ${det?`<div class="det">${det}</div>`:""}
+        ${f.samples.length?`<pre>${esc(f.samples.join("\n"))}</pre>`:""}
+      </div></div>`; }).join("");
+}
+
+async function loadLogs(){
+  const rows = await api(`/api/logs?hours=${$("#hours").value}&q=${encodeURIComponent($("#lq").value)}&limit=1000`);
+  $("#logrows").innerHTML = rows.length ? rows.map(r=>`<tr><td class="nowrap">${fmt(r.ts)}</td><td>${esc(r.program)}</td><td class="mono">${esc(r.message)}</td><td class="nowrap">${esc(r.source)}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">No matching lines</td></tr>`;
+}
+async function loadDevices(){
+  const rows = await api("/api/devices");
+  $("#devrows").innerHTML = rows.length ? rows.map(r=>`<tr><td>${esc(r.hostname||"—")}</td><td class="mono">${esc(r.mac)}</td><td>${esc(r.ip)}</td><td class="nowrap">${fmt(r.first_seen)}</td><td class="nowrap">${fmt(r.last_seen)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">No DHCP leases seen yet</td></tr>`;
+}
+async function loadCfg(){
+  const c = await api("/api/config"), f = $("#cfg");
+  for(const [k,v] of Object.entries(c)){ const el=f.elements[k]; if(!el) continue; if(el.type==="checkbox") el.checked=!!v; else el.value=v; }
+}
+async function saveCfg(){
+  const f=$("#cfg"), body={};
+  for(const el of f.elements){ if(!el.name) continue; body[el.name] = el.type==="checkbox" ? el.checked : el.value; }
+  await api("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+}
+
+function tab(name){
+  document.querySelectorAll("header nav button").forEach(b=>b.classList.toggle("active", b.dataset.tab===name));
+  document.querySelectorAll("main section").forEach(s=>s.hidden = s.id!=="tab-"+name);
+  if(name==="logs") loadLogs(); if(name==="devices") loadDevices(); if(name==="settings") loadCfg();
+}
+document.querySelectorAll("header nav button").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$("#tiles").onclick = e => { const t=e.target.closest(".tile"); if(!t) return; sevFilter = sevFilter===t.dataset.sev ? "" : t.dataset.sev; renderTiles(); renderFindings(); };
+$("#findings").onclick = e => { const c=e.target.closest(".finding"); if(!c) return; c.classList.toggle("open");
+  c.classList.contains("open") ? openIds.add(c.dataset.id) : openIds.delete(c.dataset.id); };
+$("#fq").oninput = renderFindings; $("#cat").onchange = renderFindings;
+$("#hours").onchange = () => { load(); if(!$("#tab-logs").hidden) loadLogs(); };
+$("#lgo").onclick = loadLogs; $("#lq").onkeydown = e => { if(e.key==="Enter") loadLogs(); };
+$("#pullBtn").onclick = async () => { try { const r = await api("/api/pull",{method:"POST"}); toast(`Pulled ${r.lines} lines, ${r.added} new`); load(); } catch(e){ toast(e.message); } };
+$("#uploadBtn").onclick = () => $("#file").click();
+$("#file").onchange = async e => { let added=0, lines=0;
+  for(const file of e.target.files){ const r = await api("/api/ingest",{method:"POST",headers:{"Content-Type":"text/plain"},body:await file.text()}); added+=r.added; lines+=r.lines; }
+  toast(`Imported ${lines} lines (${added} new)`); e.target.value=""; load(); };
+$("#cfg").onsubmit = async e => { e.preventDefault(); try{ await saveCfg(); toast("Settings saved"); load(); }catch(err){ toast(err.message); } };
+$("#testBtn").onclick = async () => { try{ await saveCfg(); const r = await api("/api/pull",{method:"POST"}); toast(`Success — ${r.lines} lines read (${r.added} new)`); load(); }catch(err){ toast(err.message); } };
+$("#clearBtn").onclick = async () => { if(!confirm("Delete all stored log lines and devices?")) return; await api("/api/clear",{method:"POST"}); toast("Cleared"); load(); };
+async function refreshAll(){
+  nextRefresh = Date.now() + REFRESH_MS;
+  await load();
+  if(!$("#tab-logs").hidden) loadLogs();
+  if(!$("#tab-devices").hidden) loadDevices();   // Settings is left alone so unsaved edits aren't lost
+}
+function tick(){
+  document.querySelectorAll(".clock").forEach(el => { const e = elapsed(el.dataset.t); if(e!=null) el.textContent = clock(e); });
+  const r = $("#refreshIn"); if(r) r.textContent = clock(Math.max(0,(nextRefresh-Date.now())/1000));
+  if(Date.now() >= nextRefresh) refreshAll();
+}
+// Catch up straight away when the tab comes back from the background (timers are throttled there).
+document.addEventListener("visibilitychange", () => { if(!document.hidden && Date.now() >= nextRefresh) refreshAll(); });
+load(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+[Unit]
+Description=ASUS Log Sentinel - ASUS router log monitor (web UI + syslog receiver)
+Documentation=file:///usr/share/doc/asus-log-sentinel/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=asls
+Group=asls
+EnvironmentFile=/etc/asus-log-sentinel/asus-log-sentinel.env
+Environment=DATA_DIR=/var/lib/asus-log-sentinel PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/asus-log-sentinel
+ExecStart=/opt/asus-log-sentinel/venv/bin/uvicorn app.main:app --host ${ASL_WEB_HOST} --port ${ASL_WEB_PORT} --no-access-log
+Restart=on-failure
+RestartSec=5
+
+# Lets the unprivileged service bind syslog port 514 (and port 80 if you choose it).
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+StateDirectory=asus-log-sentinel
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

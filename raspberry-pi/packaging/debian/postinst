@@ -1,0 +1,45 @@
+#!/bin/sh
+set -e
+APP=/opt/asus-log-sentinel
+DATA=/var/lib/asus-log-sentinel
+
+if [ "$1" = "configure" ]; then
+    if ! getent passwd asls >/dev/null; then
+        adduser --system --group --home "$DATA" --no-create-home --gecos "ASUS Log Sentinel" asls >/dev/null
+    fi
+    mkdir -p "$DATA"
+    chown asls:asls "$DATA"
+    chmod 750 "$DATA"
+    chown root:asls /etc/asus-log-sentinel/asus-log-sentinel.env
+    chmod 640 /etc/asus-log-sentinel/asus-log-sentinel.env
+
+    echo "ASUS Log Sentinel: setting up Python environment..."
+    rm -rf "$APP/venv"
+    python3 -m venv "$APP/venv"
+    # Offline install from the wheels shipped in the package; fall back to the internet (piwheels/PyPI).
+    if ! "$APP/venv/bin/pip" install --quiet --no-index --find-links "$APP/wheels" -r "$APP/requirements.txt" 2>/dev/null; then
+        echo "  bundled wheels didn't fit this Python ($(python3 -V)); downloading dependencies..."
+        "$APP/venv/bin/pip" install --quiet -r "$APP/requirements.txt"
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable asus-log-sentinel.service >/dev/null 2>&1 || true
+        systemctl restart asus-log-sentinel.service || true
+    fi
+
+    PORT=$(sed -n 's/^ASL_WEB_PORT=//p' /etc/asus-log-sentinel/asus-log-sentinel.env | tail -1)
+    PORT=${PORT:-8765}
+    IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+    echo ""
+    if [ -d /run/systemd/system ] && systemctl is-active --quiet asus-log-sentinel.service; then
+        echo "  ASUS Log Sentinel is running."
+    else
+        echo "  ASUS Log Sentinel is installed. Start it with: sudo systemctl start asus-log-sentinel"
+        echo "  (check: systemctl status asus-log-sentinel  /  journalctl -u asus-log-sentinel)"
+    fi
+    echo "  Open  http://${IP:-<pi-address>}:${PORT}   or   http://$(hostname).local:${PORT}"
+    echo "  Router: Administration -> System -> Remote Log Server = ${IP:-<pi-address>} (port 514)"
+    echo ""
+fi
+exit 0
