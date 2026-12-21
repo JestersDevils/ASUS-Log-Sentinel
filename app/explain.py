@@ -121,10 +121,22 @@ TEXT: dict[str, dict] = {
                   "If it repeats, report the times to your ISP."]},
     "dns_problems": {
         "what": "The router's DNS forwarder, which turns names like google.com into addresses, had trouble.",
-        "risk": "Websites load slowly or fail with 'server not found'. 'Too many concurrent queries' can mean one device is flooding DNS, sometimes malware. 'DNS-rebind' warnings mean a website tried a trick to reach devices on your network.",
+        "risk": "Websites load slowly or fail with 'server not found'. 'Too many concurrent queries' can mean one device is flooding DNS, sometimes malware.",
         "steps": ["Try reliable DNS servers: WAN → DNS Server, e.g. 1.1.1.1 and 9.9.9.9.",
-                  "If queries are maxing out, find the device making them (Traffic Analyzer) and check it.",
-                  "Keep 'DNS rebind protection' enabled (LAN → DHCP Server or WAN settings, depending on firmware)."]},
+                  "If queries are maxing out, find the device making them (Traffic Analyzer) and check it."]},
+    "dns_rebind": {
+        "what": "The router refused DNS answers that pointed a public website name at a private or blank address. Its DNS rebind protection did this.",
+        "risk": "A real rebind attack uses a website to reach devices on your network, like the router's own login page. "
+                "Far more often, these entries come from an ad-blocking DNS service (Control D, NextDNS, AdGuard, Pi-hole) answering blocked domains with 0.0.0.0.",
+        "steps": ["If you use an ad-blocking DNS service, choose it in Settings → Router → DNS filtering service. These entries are then listed as blocked domains (info).",
+                  "Otherwise look at the domains listed. If they're unfamiliar, find which device looked them up and scan it.",
+                  "Keep DNS rebind protection turned on in the router."]},
+    "dns_filter_blocked": {
+        "what": "Your ad-blocking DNS service blocked these domains by answering 0.0.0.0. The router's DNS rebind protection then rejected that answer and logged it as a 'possible DNS-rebind attack'.",
+        "risk": "None. This is your filter blocking ads, trackers or other listed domains. Many entries in a short time just means a device is busy (a browser, smart TV or app).",
+        "steps": ["Nothing to do.",
+                  "To stop these log lines, have the filter answer NXDOMAIN instead of 0.0.0.0. In Control D: Profile → Settings → Blocked Query Response → NXDOMAIN.",
+                  "Leave the router's DNS rebind protection on."]},
     "ntp_fail": {
         "what": "The router couldn't set its clock from an internet time server.",
         "risk": "A wrong clock breaks HTTPS certificate checks, VPNs, schedules (parental controls, Wi-Fi schedules) and makes log times unreliable.",
@@ -321,6 +333,9 @@ def explain(f: dict, devices: list[dict] | None = None) -> dict:
         facts.append(f"Reported reason: “{key}”.")
     elif det.get("reasons"):
         facts.append("Reported reason(s): " + "; ".join(det["reasons"][:5]) + ".")
+    if det.get("domains"):
+        doms = det["domains"]
+        facts.append(f"Domains ({len(doms)}{'+' if len(doms) >= 50 else ''}): " + ", ".join(doms[:15]) + (" …" if len(doms) > 15 else "") + ".")
     if f["rule"] == "link_flap" and key:
         facts.append(f"Port: {key}.")
     if det.get("procs"):
@@ -341,6 +356,8 @@ def why_rating(f: dict, rule) -> str:
         return f"Rated {sev}: an unknown device on your network is worth a quick check."
     if f["rule"] == "other_errors":
         return f"Rated {sev}: informational, as it didn't match a known problem."
+    if f["rule"] == "dns_filter_blocked":
+        return f"Rated {sev}: you told the app {det.get('filter', 'an ad-blocking DNS')} is in use, so these are its blocks, not attacks."
     if rule is None:
         return f"Rated {sev}."
     if det.get("source", "").startswith("internet"):

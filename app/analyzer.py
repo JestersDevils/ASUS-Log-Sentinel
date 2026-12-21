@@ -123,10 +123,15 @@ RULES: list[Rule] = [
          "The router's WAN DHCP lease was dropped.",
          "Occasional renewals are normal; frequent ones go together with WAN disconnects.",
          min_count=3, escalate_at=10),
+    Rule("dns_rebind", "Possible DNS rebind attacks", "security", "medium",
+         r"dnsmasq.*?possible DNS-rebind attack detected:?\s*(?P<domain>[^\s,]+)?",
+         "The router refused DNS answers that pointed a public website name at a private or blank address (like 192.168.x.x or 0.0.0.0).",
+         "If you use an ad-blocking DNS service (Control D, NextDNS, AdGuard, Pi-hole), choose it under Settings → Router → DNS filtering service: "
+         "its blocked domains cause these entries. Otherwise check which device looked up the listed domains."),
     Rule("dns_problems", "DNS forwarding problems", "network", "medium",
-         r"dnsmasq.*?(?P<reason>Maximum number of concurrent DNS queries reached|failed to send packet|no servers found|nameserver [\d.]+ refused|reducing DNS packet size|possible DNS-rebind attack)",
+         r"dnsmasq.*?(?P<reason>Maximum number of concurrent DNS queries reached|failed to send packet|no servers found|nameserver [\d.]+ refused|reducing DNS packet size)",
          "dnsmasq had trouble resolving names — browsing can feel slow or fail.",
-         "Try other upstream DNS servers (WAN → DNS) and check for a device flooding DNS queries. 'DNS-rebind' entries may indicate a malicious site.",
+         "Try other upstream DNS servers (WAN → DNS) and check for a device flooding DNS queries.",
          key="reason"),
     Rule("ntp_fail", "Time sync (NTP) problems", "stability", "low",
          r"(?:ntp.*?(?:fail|cannot|unable)|time disparity of \d+ minutes|NTP update failed)",
@@ -248,8 +253,29 @@ def _first(m: re.Match, *names: str) -> str | None:
 Row = tuple  # (ts: datetime, program: str, message: str)
 
 
-def analyze(rows: Iterable[Row], *, learning_mode: bool = False) -> list[dict]:
-    """rows: iterable of (ts, program, message). Returns findings sorted by severity."""
+# Ad-blocking DNS services answer blocked domains with 0.0.0.0, which the router's DNS rebind
+# protection rejects and logs as "possible DNS-rebind attack". Settings → DNS filtering service.
+DNS_FILTERS = {"controld": "Control D", "nextdns": "NextDNS", "adguard": "AdGuard DNS",
+               "pihole": "Pi-hole / AdGuard Home", "other": "your ad-blocking DNS"}
+
+
+def _as_filter_block(f: "Finding", dns_filter: str):
+    name = DNS_FILTERS.get(dns_filter, DNS_FILTERS["other"])
+    f.rule = "dns_filter_blocked"
+    f.title = f"Domains blocked by {name}"
+    f.category = "network"
+    f.severity = "info"
+    f.details["filter"] = name
+    f.description = (f"{name} blocked these domains (ads, trackers or anything on your block lists) by answering 0.0.0.0. "
+                     "The router's DNS rebind protection then rejects that answer and logs it as a 'possible DNS-rebind attack'. "
+                     "This is your filter working, not an attack.")
+    f.recommendation = ("Nothing to do. To stop these log lines, set the block response to NXDOMAIN in your filter "
+                        "(Control D: Profile → Settings → Blocked Query Response). Don't turn off the router's rebind protection.")
+
+
+def analyze(rows: Iterable[Row], *, learning_mode: bool = False, dns_filter: str = "") -> list[dict]:
+    """rows: iterable of (ts, program, message). Returns findings sorted by severity.
+    dns_filter: the ad-blocking DNS service in use (a DNS_FILTERS key), or "" for none."""
     findings: dict[tuple[str, str], Finding] = {}
     rule_hit_public: dict[tuple[str, str], bool] = {}
     other: dict[str, Finding] = {}
@@ -278,7 +304,7 @@ def analyze(rows: Iterable[Row], *, learning_mode: bool = False) -> list[dict]:
                 f.samples.append(f"{ts:%b %d %H:%M:%S} {message}")
             if rule.public_ip_severity and is_public(ip):
                 rule_hit_public[fk] = True
-            for g in ("user", "dpt", "proto", "iface", "reason", "proc", "svc", "port"):
+            for g in ("user", "dpt", "proto", "iface", "reason", "proc", "svc", "port", "domain"):
                 v = _first(m, g)
                 if v and g != rule.key:
                     f.details.setdefault(g + "s", set()).add(v)
@@ -320,6 +346,8 @@ def analyze(rows: Iterable[Row], *, learning_mode: bool = False) -> list[dict]:
                 f.description += " NOTE: the source is a LAN/private address."
         if f.rule == "reboot" and f.count == 1:
             f.title = "Router restarted once"
+        if f.rule == "dns_rebind" and dns_filter:
+            _as_filter_block(f, dns_filter)
         out.append(f)
     out.extend(f for f in other.values() if f.count >= 3)
     out.sort(key=lambda f: (_SEV_RANK[f.severity], -f.count))

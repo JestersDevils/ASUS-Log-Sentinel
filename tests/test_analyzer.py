@@ -74,3 +74,36 @@ def test_ssh_success_only_flagged_from_internet():
     assert not analyze(rows("Dec 13 09:00:00 dropbear[1]: Password auth succeeded for 'admin' from 192.168.50.21:5000"))
     f = analyze(rows("Dec 13 09:00:00 dropbear[1]: Password auth succeeded for 'admin' from 8.8.8.8:5000"))
     assert f[0]["rule"] == "ssh_login_ok_wan" and f[0]["severity"] == "critical"
+
+
+REBIND = """Dec 13 09:00:00 dnsmasq[1590]: possible DNS-rebind attack detected: ads.example.com
+Dec 13 09:00:05 dnsmasq[1590]: possible DNS-rebind attack detected: tracker.example.net
+Dec 13 09:01:00 dnsmasq[1590]: possible DNS-rebind attack detected: ads.example.com
+Dec 13 09:02:00 dnsmasq[1590]: Maximum number of concurrent DNS queries reached (max: 150)
+"""
+
+
+def test_dns_rebind_without_filter_is_a_medium_security_finding():
+    f = by_rule(analyze(rows(REBIND)))
+    (r,) = f["dns_rebind"]
+    assert r["severity"] == "medium" and r["category"] == "security" and r["count"] == 3
+    assert r["details"]["domains"] == ["ads.example.com", "tracker.example.net"]
+    assert "dns_filter_blocked" not in f
+    assert f["dns_problems"][0]["key"].startswith("Maximum number")   # other DNS problems are unaffected
+
+
+def test_dns_rebind_with_filter_is_shown_as_blocked_domains():
+    f = by_rule(analyze(rows(REBIND), dns_filter="controld"))
+    assert "dns_rebind" not in f
+    (b,) = f["dns_filter_blocked"]
+    assert b["severity"] == "info" and b["title"] == "Domains blocked by Control D" and b["count"] == 3
+    assert b["details"]["filter"] == "Control D"
+    assert f["dns_problems"][0]["severity"] == "medium"
+
+
+def test_explain_blocked_domains():
+    from app.explain import explain
+    (b,) = by_rule(analyze(rows(REBIND), dns_filter="nextdns"))["dns_filter_blocked"]
+    e = explain(b)
+    assert "NXDOMAIN" in " ".join(e["steps"]) and "NextDNS" in e["why_rating"]
+    assert any("ads.example.com" in x for x in e["facts"])

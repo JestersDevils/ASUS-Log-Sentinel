@@ -30,6 +30,9 @@ DEFAULTS: dict = {
     "http_password": "",
     "http_verify_tls": False,
     "retention_days": 30,
+    # Ad-blocking DNS in use ("", controld, nextdns, adguard, pihole, other): its blocks are shown as
+    # "Domains blocked by …" (info) instead of "Possible DNS rebind attacks".
+    "dns_filter": "",
     "learning_hours": 24,
     # Email alerts (SMTP: Gmail app password, Proton SMTP token / Bridge, or any server)
     "router_name": "",                  # shown in email subjects, e.g. "Home RT-AX88U"; blank = router address
