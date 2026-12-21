@@ -99,6 +99,35 @@ class DB:
             self._conn.execute("DELETE FROM lines")
             self._conn.execute("DELETE FROM devices")
             self._conn.execute("DELETE FROM notified")
+        self.compact()
+
+    def storage(self, ages=(30, 90)) -> dict:
+        """How much is stored, and how much of it is older than each age (in days)."""
+        n, first = self._conn.execute("SELECT COUNT(*), MIN(ts) FROM lines").fetchone()
+        devices = self._conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
+        older = {}
+        for days in ages:
+            cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+            older[str(days)] = dict(
+                lines=self._conn.execute("SELECT COUNT(*) FROM lines WHERE ts < ?", (cutoff,)).fetchone()[0],
+                devices=self._conn.execute("SELECT COUNT(*) FROM devices WHERE last_seen < ?", (cutoff,)).fetchone()[0])
+        return dict(lines=n, devices=devices, oldest=first, older_than=older)
+
+    def delete_older_than(self, days: int) -> dict:
+        """Delete log lines, devices not seen since, and alert history from before `days` days ago."""
+        cutoff = (datetime.now() - timedelta(days=days)).isoformat()
+        with self._lock, self._conn:
+            lines = self._conn.execute("DELETE FROM lines WHERE ts < ?", (cutoff,)).rowcount
+            devices = self._conn.execute("DELETE FROM devices WHERE last_seen < ?", (cutoff,)).rowcount
+            self._conn.execute("DELETE FROM notified WHERE at < ?", (cutoff,))
+        self.compact()
+        return dict(lines=lines, devices=devices)
+
+    def compact(self):
+        """Give freed space back to the disk (SQLite keeps it in the file otherwise)."""
+        with self._lock:
+            self._conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            self._conn.execute("VACUUM")
 
     # ---- devices ----
     def upsert_device(self, ts: datetime, mac: str, ip: str, hostname: str) -> bool:

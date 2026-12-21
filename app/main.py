@@ -30,7 +30,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
@@ -394,6 +394,31 @@ async def email_test():
 def clear():
     db.clear()
     return {"ok": True}
+
+
+CLEANUP_AGES = (30, 90)
+
+
+@app.get("/api/storage")
+def storage():
+    return db.storage(CLEANUP_AGES)
+
+
+@app.post("/api/cleanup")
+async def cleanup(request: Request):
+    """Settings → Clean up stored data. {"scope": "all"} deletes everything; {"scope": 30 or 90} deletes
+    log lines older than that many days, devices last seen before then, and old alert history."""
+    scope = str((await request.json()).get("scope", ""))
+    if scope == "all":
+        before = db.storage(())
+        db.clear()
+        deleted = {"lines": before["lines"], "devices": before["devices"]}
+    elif scope.isdigit() and int(scope) in CLEANUP_AGES:
+        deleted = db.delete_older_than(int(scope))
+    else:
+        raise HTTPException(400, "scope must be 'all', 30 or 90")
+    log.info("cleanup %s: deleted %s", scope, deleted)
+    return {"ok": True, "scope": scope, "deleted": deleted, "storage": db.storage(CLEANUP_AGES)}
 
 
 _INDEX = render_index((STATIC / "index.html").read_text(encoding="utf-8"))

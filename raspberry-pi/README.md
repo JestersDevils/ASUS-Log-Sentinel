@@ -16,10 +16,10 @@ No internet connection is needed during install, because all Python dependencies
 
 ## Install
 
-1. Copy `asus-log-sentinel_1.3.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
+1. Copy `asus-log-sentinel_1.4.0_arm64.deb` to the Pi. For example, from a Windows PowerShell prompt:
 
    ```powershell
-   scp .\asus-log-sentinel_1.3.0_arm64.deb pi@raspberrypi.local:~
+   scp .\asus-log-sentinel_1.4.0_arm64.deb pi@raspberrypi.local:~
    ```
 
    Or use a USB stick, or download it on the Pi itself.
@@ -27,7 +27,7 @@ No internet connection is needed during install, because all Python dependencies
 2. On the Pi, install it:
 
    ```bash
-   sudo apt install ./asus-log-sentinel_1.3.0_arm64.deb
+   sudo apt install ./asus-log-sentinel_1.4.0_arm64.deb
    ```
 
    You can also double-click the file in the desktop file manager. The installer:
@@ -76,7 +76,7 @@ Once set up:
 
 ## Configure
 
-Most settings are on the web page's **Settings** tab and are saved automatically.
+Most settings are on the web page's **Settings** tab and are saved automatically. To delete old or all stored logs, use **Settings → Clean up stored data**.
 
 Settings that apply at start-up live in `/etc/asus-log-sentinel/asus-log-sentinel.env`:
 

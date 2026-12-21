@@ -19,13 +19,24 @@ It gets the logs by **syslog** (the router pushes them in real time), an **SSH p
 - The **↻ Refresh** button does the same at once: it always fetches from the router right away (if a pull is set up) and updates everything to the current time.
 - If no new router logs arrive for over an hour, the status line warns you and says what to check.
 
+## Cleaning up stored logs
+
+Log lines are deleted automatically once they're older than **Keep logs (days)** in Settings (30 days by default). To clear data yourself, use **Settings → Clean up stored data**:
+
+- **30+ days old** or **90+ days old** deletes log lines from before that date, devices not seen since then, and old alert history.
+- **Everything** deletes every log line, the device list and the alert history.
+
+The card shows what's stored now and how much each choice will delete, and asks you to confirm first. The freed space is given back to the disk straight away. To keep more than 90 days of history, raise *Keep logs (days)* first.
+
+![Clean up stored data](docs/cleanup-card.png)
+
 ## Pick your edition
 
 | Edition | Runs on | Install | Folder |
 |---|---|---|---|
 | **Docker / UGREEN NAS** | UGREEN UGOS Pro (DXP models), any Docker host | Import the image in UGOS Docker, or `docker compose up -d` | [`docker/`](docker/) |
-| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.3.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
-| **Debian PC (Intel/AMD 64-bit)** | Debian 12/13 or Ubuntu 24.04 on any x86-64 CPU (Haswell and newer, older too) | `sudo apt install ./asus-log-sentinel_1.3.0_amd64.deb` | [`debian-x86/`](debian-x86/) |
+| **Raspberry Pi** | Raspberry Pi OS 64-bit (Bookworm/Trixie), Pi 5/4 | `sudo apt install ./asus-log-sentinel_1.4.0_arm64.deb` | [`raspberry-pi/`](raspberry-pi/) |
+| **Debian PC (Intel/AMD 64-bit)** | Debian 12/13 or Ubuntu 24.04 on any x86-64 CPU (Haswell and newer, older too) | `sudo apt install ./asus-log-sentinel_1.4.0_amd64.deb` | [`debian-x86/`](debian-x86/) |
 
 The ready-made Raspberry Pi and Debian PC packages are in [`downloads/`](downloads/). The UGOS image `.tar` (56 MB) is built with `docker/scripts/build-image-tar.sh`.
 

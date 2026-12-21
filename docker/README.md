@@ -85,7 +85,7 @@ Everything can be set in the web UI (**Settings**). It is saved to `/data/config
 
 ## API
 
-`GET /api/summary?hours=168` · `GET /api/logs?q=dropbear` · `GET /api/devices` · `POST /api/pull` · `POST /api/ingest` (raw log text as the body) · `GET|POST /api/config` · `GET /healthz`
+`GET /api/summary?hours=168` · `GET /api/storage` · `POST /api/cleanup` (`{"scope": "all"}`, `30` or `90`) · `GET /api/logs?q=dropbear` · `GET /api/devices` · `POST /api/pull` · `POST /api/ingest` (raw log text as the body) · `GET|POST /api/config` · `GET /healthz`
 
 ## Development
 
