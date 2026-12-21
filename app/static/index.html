@@ -143,6 +143,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padd
           <option value="none">Don't pull (syslog / upload only)</option>
           <option value="ssh">SSH</option><option value="http">Web login (HTTP/HTTPS)</option></select></label>
         <label class="f"><span>Pull every (seconds)</span><input name="poll_interval" type="number" min="30"></label>
+        <label class="f"><span>DNS filtering service</span><select name="dns_filter">
+          <option value="">None</option><option value="controld">Control D</option><option value="nextdns">NextDNS</option>
+          <option value="adguard">AdGuard DNS</option><option value="pihole">Pi-hole / AdGuard Home</option>
+          <option value="other">Other ad-blocking DNS</option></select></label>
+        <p class="hint">Ad-blocking DNS answers blocked domains with 0.0.0.0, which the router logs as a "possible DNS-rebind attack". Pick yours to list those as <i>Domains blocked by …</i> (info) instead.</p>
       </div>
       <div class="card">
         <h3>1 · Syslog receiver <small style="color:var(--good)">recommended</small></h3>

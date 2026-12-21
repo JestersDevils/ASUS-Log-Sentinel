@@ -30,7 +30,7 @@ logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("sentinel")
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 STATIC = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("ASL_APP_PASSWORD", "")
 
@@ -88,7 +88,7 @@ async def do_pull() -> dict:
 # ------------------------------------------------------------------ findings
 def compute_findings(hours: int) -> list[dict]:
     since = datetime.now() - timedelta(hours=hours)
-    findings = analyze(db.rows_since(since))
+    findings = analyze(db.rows_since(since), dns_filter=cfg["dns_filter"])
     # New devices (after the initial learning period so day one isn't all "new").
     installed = datetime.fromisoformat(db.stats()["installed_at"])
     learn_until = installed + timedelta(hours=cfg["learning_hours"])
